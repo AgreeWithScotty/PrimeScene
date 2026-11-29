@@ -4,6 +4,11 @@ Current developer installer: **0.2.77**
 
 [Download the 0.2.77 installer](https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/main/packages/plugin.video.primeinterface/plugin.video.primeinterface-0.2.77.zip)
 
+Licenses apply per component; see [the license scope index](LICENSE).
+The original HD helper has separate terms in
+[HELPER-LICENSE.txt](source/native-chrome-cdm/HELPER-LICENSE.txt).
+Application and adapter GPL notices remain in their own source directories.
+
 Maintained by AgreeWithScotty. Prime Video account, catalog and playback with the
 Aurora interface adapted from Scott's SmoothFlix. Playback uses normal Kodi.
 
