@@ -1,0 +1,85 @@
+SMOOTH PRIME ORIGINAL HELPER LICENSE
+License identifier: LicenseRef-Smooth-Prime-Helper
+Licensor: AgreeWithScotty, the Smooth Prime project author
+Effective release: 0.2.77, 2026-11-28
+Adopted at the project author's instruction. See HELPER-SCOPE.json.
+
+1. Scope
+
+"Original Helper" means only the Licensor-controlled original expression in
+the helper executable and source files explicitly designated by the adopted
+release manifest. It excludes the Python add-on, open CDM adapter, shared
+interface material, third-party code, APIs, protocol facts, Google software
+and any material for which Licensor lacks the necessary rights. All excluded
+material remains governed by its own terms. The manifest must state those
+boundaries; directory location or a combined binary does not override them.
+
+2. Permission
+
+Subject to the applicable law and these terms, Licensor grants a non-exclusive,
+worldwide, royalty-free permission to obtain the Original Helper from an
+authorized Smooth Prime distribution, install and run it with Smooth Prime
+on the user's own compatible Kodi devices, and make necessary installation,
+upgrade and backup copies for that use. The user may retain the installed
+version and restore its backups under this grant. No separate Chrome browser
+installation or activation service is required by this license.
+
+Only Licensor, or a distributor separately authorized in writing by Licensor,
+may distribute new copies of the restricted Original Helper. This section
+does not restrict redistribution of excluded open-source material.
+
+3. Reserved rights in Original Helper only
+
+Except for section 2, excluded material's licenses, rights already received
+under earlier grants, or rights that applicable law does not allow to be
+restricted, no permission is granted to rehost, sell, sublicense, modify or
+redistribute the Original Helper; incorporate its protected expression into
+another product; or distribute a standalone service or wrapper using it.
+
+No permission is granted to reverse engineer, decompile or disassemble the
+Original Helper beyond rights required by applicable law, including any
+mandatory interoperability, repair, research or accessibility exceptions.
+Nothing here restricts independent implementation from lawful interface facts
+or claims exclusive ownership of an idea, protocol or public API.
+
+4. Third-party and earlier rights prevail
+
+The accompanying third-party notices and source bundle identify independently
+licensed components. This license adds no restrictions to their BSD, MIT,
+Apache, Zlib, MPL, LGPL, GPL or other grants. In particular, recipients retain
+the MPL rights in the NSPR covered files and their corresponding source.
+Google Chrome and Widevine remain subject to Google's own terms and are not
+licensed by this document. Licensor does not grant rights to provider content,
+third-party services, DRM credentials, patents or trademarks of others.
+
+Previously received GPL-licensed versions remain subject to those grants.
+This document does not revoke, amend or retrospectively narrow them. Where
+the same expression is already available under a separate valid license,
+recipients may exercise that license's rights. Obfuscation does not enlarge
+Licensor's rights or eliminate those permissions.
+
+5. Notices and diagnostics
+
+Retain applicable license and authorship notices. Do not represent a modified
+or independently distributed product as an official Smooth Prime release.
+This license does not require collection of private account data or authorize
+additional telemetry. Existing diagnostics must be documented separately.
+
+6. Termination
+
+The grant for Original Helper ends for material breach not remedied within
+30 days after written notice describing the breach. Termination does not
+terminate third-party permissions, earlier independent grants or mandatory
+statutory rights. On termination, stop the restricted uses and delete copies
+whose only permission arose from this license, subject to legally required
+retention. No remote deletion or disabling mechanism is authorized here.
+
+7. Warranty and liability
+
+To the extent permitted by law, Original Helper is provided as-is, without
+warranty of uninterrupted availability, provider compatibility, fitness,
+merchantability or non-infringement. To that same extent, Licensor is not
+liable for indirect, incidental or consequential loss arising from its use.
+Nothing excludes liability or consumer rights that cannot lawfully be
+excluded. Third-party components retain their own warranty provisions.
+

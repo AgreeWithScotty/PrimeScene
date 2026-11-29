@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "release": "0.2.77",
+  "licensor": "AgreeWithScotty",
+  "license": "LicenseRef-Smooth-Prime-Helper",
+  "effective_date": "2026-11-28",
+  "restricted_original_artifact": {
+    "file": "transport_probe.exe",
+    "sha256": "c001f9656d0bf76c722eabf81711ae735eb7e3fc141ca150db73aca97765bdc8"
+  },
+  "original_source_files": [
+    "transport_probe.cc",
+    "remote_cdm_probe.h",
+    "native_bridge_server.h",
+    "content_session_probe.h",
+    "decoder_probe.h"
+  ],
+  "source_scope": "only original project expression; excludes all incorporated third-party code",
+  "open_adapter": "widevinecdm.dll: GPL-3.0-only with ADAPTER-EXCEPTION.txt",
+  "shared_interface_files": [
+    "wire_protocol.h",
+    "native_proxy_wire.h",
+    "protocol_fixture.h",
+    "runtime_fixture.h"
+  ],
+  "third_party_notices": "THIRD_PARTY_NOTICES.txt",
+  "MPL_covered_source": "MPL-2.0-NSPR-source.zip",
+  "upstream_terms_override_restrictions_for_upstream_material": true,
+  "obfuscation": {
+    "method": "owned_setup_cfg_v1",
+    "regions": 2,
+    "runtime_dependency_added": false,
+    "hot_media_HDCP_and_teardown_changed": false,
+    "anti_debug_or_remote_desktop_block": false
+  },
+  "previous_versions_not_relicensed": true,
+  "Google_runtime_unmodified": true,
+  "no_guarantee_against_whole_binary_copying": true,
+  "verification": {
+    "attempt": "2c6fc6d5408b4f9e",
+    "real_Amazon_HD_frame": true,
+    "native_Kodi_rendering_tested": false,
+    "width": 1920,
+    "height": 800,
+    "adapter_shutdown_ms": 47,
+    "forced_termination_observed": false
+  }
+}
