@@ -1,8 +1,11 @@
-# Smooth Prime 0.2.77 helper license and release protection
+# Smooth Prime 0.2.78
 
-- Separately license the original Windows HD helper and include a precisely scoped artifact/license manifest.
-- Obfuscate two owned helper setup routines at build time; retain native Kodi playback, diagnostics and unchanged decode/HDCP/Stop paths.
-- Include the missing NSPR MPL notice and exact covered source, plus open adapter source and its additional permission.
-- Keep private helper source and symbols out of the new publication; retain the pinned persistent Google runtime and all accumulated fixes.
+- Replace the installer LICENSE with a component index; preserve full GPL text and separate helper/upstream terms.
+- Recover fractional percentage values and deeply nested episode watch states from Amazon responses.
+- Fill missing played/remaining times from the exact declared playback subject in background detail reads; keep watch state fresh.
+- Add a one-shot detailed Stop capture with temporary auto-restored Kodi logging, actual audio formats and Windows display/compositor evidence.
+- Export one complete diagnostic report from Settings. The physical Stop blackout remains under investigation.
 
-Actual Amazon HD check 2c6fc6d5408b4f9e decoded a nonempty1920x800 frame through the standard CDM adapter with the exact protected helper. Natural utility exit0, adapter shutdown47ms, no forced cleanup. This is actual ABI/decoder evidence, not on-screen stock Kodi rendering. No Kodi/ISA/Google binary or runtime inventory change. The selective build transformation is not a commercial protector or a guarantee against copying. Main/testing only; no public release promotion.
+The installed LICENSE is a component index (mirrored as PACKAGE-LICENSE.txt). Application GPL text remains in LICENSE and licenses/GPL-3.0-only.txt. Native helper/adapter terms, binaries, runtime pin and obfuscation are unchanged. All Python/XML source is in the installer.
+
+Capture: Settings > Diagnostics > Capture next playback Stop (Windows); play and stop within two minutes, wait ten seconds, then export the complete report. This new capture is needed because INFO-level logs do not contain actual WASAPI sink formats. No new physical NUC playback or blackout fix is claimed.

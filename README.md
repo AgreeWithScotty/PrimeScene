@@ -1,8 +1,8 @@
 # Smooth Prime for Kodi
 
-Current developer installer: **0.2.77**
+Current developer installer: **0.2.78**
 
-[Download the 0.2.77 installer](https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/main/packages/plugin.video.primeinterface/plugin.video.primeinterface-0.2.77.zip)
+[Download the 0.2.78 installer](https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/main/packages/plugin.video.primeinterface/plugin.video.primeinterface-0.2.78.zip)
 
 Licenses apply per component; see [the license scope index](LICENSE).
 The original HD helper has separate terms in
@@ -12,10 +12,7 @@ Application and adapter GPL notices remain in their own source directories.
 Maintained by AgreeWithScotty. Prime Video account, catalog and playback with the
 Aurora interface adapted from Scott's SmoothFlix. Playback uses normal Kodi.
 
-This update adds a separate license and selective setup-code obfuscation for the
-original Windows helper, the missing NSPR/MPL notice and exact covered source,
-and the open adapter's preferred source and additional permission. The pinned
-Google runtime remains in persistent add-on data and is reused across updates.
+This update fixes missing watched/remaining times using the provider's actual progress schemas and declared episode identities. The installer now includes a component license index, with full GPL and separately scoped helper terms preserved. A one-shot Stop capture adds actual audio format and Windows transition evidence; the physical NUC blackout remains under investigation. The pinned Google runtime is reused in persistent add-on data.
 
 Complete Python/XML source is included in the installer. Open adapter source,
 public headers and build information are also under source/native-chrome-cdm.
