@@ -4,8 +4,8 @@
   "files": {
     "addons.xml": "867895eb8a97638fccdeddf5f0573cfb9ebf2c65011377e760d00f8db5cb26b4",
     "addons.xml.md5": "e0b21cccca401ea96299882549d1f10df0d54f9d986287e8a09ac884a7489f9c",
-    "LICENSE": "8b1ba204bb69a0ade2bfcf65ef294a920f6bb361b317dba43c7ef29d96332b9b",
-    "README.md": "fc7540bf055db5b08cba81061c0c72e2d1cc21d739c9caafa69793c117a9518e",
+    "LICENSE": "9cde3c70efddf57d01835501762961bac4ceb81250cf82f600fcfb9e534f6008",
+    "README.md": "245a4b4908c104c25aa214d4f7117c8ebb338f03de688cd97ff55839d3ea000b",
     "packages/plugin.video.primeinterface/changelog-0.2.77.txt": "4984d6aebd3ef306407bf7cab717e97542bcdefb19e846b28b4cbf54d2dd885f",
     "packages/plugin.video.primeinterface/plugin.video.primeinterface-0.2.77.zip": "ed4c32925a24808f478b7ea30e5af1f4013c3e41f104643522d95a4bbecd2935",
     "source/native-chrome-cdm/adapter-build.ninja": "9dc360244b466f5d86447ba751e74fd3f830d6a964d88035295b9e322242dcab",
@@ -55,5 +55,6 @@
     "adapter_permission": "source/native-chrome-cdm/ADAPTER-EXCEPTION.txt",
     "required_MPL_source": "source/native-chrome-cdm/MPL-2.0-NSPR-source.zip"
   },
-  "repository_baseline": "fresh user-created main/testing roots; no old history restored"
+  "repository_baseline": "fresh user-created main/testing roots; no old history restored",
+  "repository_license_scope": "per-component; root LICENSE is a scope index, not a blanket GPL grant"
 }
