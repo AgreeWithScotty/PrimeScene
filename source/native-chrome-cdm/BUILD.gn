@@ -1,0 +1,12 @@
+# Open CDM adapter targets only; helper is independently supplied.
+group("default") { deps = [ ":prime_cdm_proxy" ] }
+shared_library("prime_cdm_proxy") {
+  output_name = "widevinecdm"
+  sources = [ "client/kodi_cdm_proxy.cc" ]
+  defines = [ "CDM_IMPLEMENTATION" ]
+  libs = [ "crypt32.lib", "version.lib", "runtimeobject.lib", "user32.lib", "ole32.lib" ]
+}
+executable("proxy_abi_probe") {
+  sources = [ "client/proxy_abi_probe.cc" ]
+  libs = [ "crypt32.lib" ]
+}

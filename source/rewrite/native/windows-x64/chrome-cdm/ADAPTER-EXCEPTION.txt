@@ -1,0 +1,13 @@
+SMOOTH PRIME OWNED ADAPTER ADDITIONAL PERMISSION
+GPLv3 section 7 permission, adopted 2026-11-28 by AgreeWithScotty.
+
+For the original project portions of kodi_cdm_proxy.cc and native_windows_output.h,
+the author additionally permits combining or communicating with the Smooth Prime
+Original Helper identified in HELPER-SCOPE.json and conveying that combination.
+The adapter and its modifications remain under GPLv3 with required corresponding
+source and notices. The helper remains under its own scoped terms.
+
+This permission grants no exception for Kodi, InputStream Adaptive or any code
+controlled by others; it does not restrict upstream licenses or source rights.
+Recipients may remove this additional permission as GPLv3 permits. Earlier
+independent grants remain unchanged.
