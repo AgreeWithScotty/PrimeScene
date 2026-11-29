@@ -30,7 +30,8 @@ the native directory. It does not require a separate installed extraction tool.
 
 The Aurora Cinema interface is adapted from Scott's SmoothFlix:
 https://github.com/AgreeWithScotty/SmoothFlix
-The Python/XML application source is GPL-3.0-only; see LICENSE. The separately
+The Python/XML application source is GPL-3.0-only; see licenses/GPL-3.0-only.txt.
+The root LICENSE is a component index, not a blanket package license. The separately
 licensed original helper has the scoped terms described above. The complete
 Python/XML source is included in the installable ZIP.
 

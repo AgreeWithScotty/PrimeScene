@@ -1,0 +1,40 @@
+Smooth Prime - component license index
+======================================
+
+This installer contains components under different licenses. This index is not
+a blanket license for the package and does not change the terms listed below.
+
+Python/XML application
+----------------------
+The Python/XML application is licensed under GPL-3.0-only. The complete license
+text is in licenses/GPL-3.0-only.txt; its source is included in this installer.
+See NOTICE.md for source and asset attribution.
+
+Open Windows CDM adapter and shared interfaces
+----------------------------------------------
+resources/native/windows-x64/chrome-cdm/widevinecdm.dll and the corresponding
+open adapter/shared source are GPL-3.0-only with the author's additional
+permission in ADAPTER-EXCEPTION.txt in that directory. ADAPTER-SOURCE.zip
+contains the preferred source, GPL text, shared headers and build information.
+That permission does not alter upstream third-party licenses.
+
+Original Windows HD helper
+--------------------------
+The original project-owned portions of
+resources/native/windows-x64/chrome-cdm/transport_probe.exe are separately
+licensed under HELPER-LICENSE.txt in that directory. HELPER-SCOPE.json identifies
+the exact artifact and exclusions. The application/adapter GPL does not grant
+rights to those separately licensed original helper portions. The helper's terms
+do not relicense its third-party portions or revoke earlier independent grants.
+
+Third-party components and assets
+--------------------------------
+Read the native directory's THIRD_PARTY_NOTICES.txt, 7zip-LICENSE.txt and
+MPL-2.0-NSPR-source.zip, and the font licenses under resources/skins/Default/fonts.
+The native directory also includes the corresponding 7-Zip source archive.
+These components retain their own terms. Kodi and InputStream dependencies are
+separate projects with their own licenses.
+
+Google Chrome and Widevine are downloaded independently from Google on first
+use and retain Google's terms. This installer does not relicense Google's code.
+Keep this index together with the complete component license texts and notices.

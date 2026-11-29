@@ -1,0 +1,48 @@
+{
+  "version": "0.2.78",
+  "previous": "0.2.77",
+  "bytes": 7395616,
+  "files": 190,
+  "sha256": "e4b3e73759c805c1615ea7df2ce6f7584b53c7166b8b800a5ab7edc8583dc714",
+  "changes": [
+    "Replace the installer LICENSE with a component index; preserve full GPL text and separate helper/upstream terms.",
+    "Recover fractional percentage values and deeply nested episode watch states from Amazon responses.",
+    "Fill missing played/remaining times from the exact declared playback subject in background detail reads; keep watch state fresh.",
+    "Add a one-shot detailed Stop capture with temporary auto-restored Kodi logging, actual audio formats and Windows display/compositor evidence.",
+    "Export one complete diagnostic report from Settings. The physical Stop blackout remains under investigation."
+  ],
+  "changed": [
+    "LICENSE",
+    "NOTICE.md",
+    "README.md",
+    "addon.xml",
+    "changelog.txt",
+    "licenses/GPL-3.0-only.txt",
+    "resources/language/resource.language.en_gb/strings.po",
+    "resources/lib/account_state.py",
+    "resources/lib/actions.py",
+    "resources/lib/aurora.py",
+    "resources/lib/card_presentation.py",
+    "resources/lib/catalog_gateway.py",
+    "resources/lib/detail_catalog.py",
+    "resources/lib/display_continuity.py",
+    "resources/lib/kodi_core_trace.py",
+    "resources/lib/public_catalog.py",
+    "resources/lib/service_host.py",
+    "resources/lib/stop_capture.py",
+    "resources/lib/tv_catalog.py",
+    "resources/lib/watch_home.py",
+    "resources/lib/windows_display.py",
+    "resources/lib/windows_stop_trace.py",
+    "resources/settings.xml",
+    "view_diagnostics.py"
+  ],
+  "native_files_byte_identical": 13,
+  "physical_NUC_blackout_fixed": false,
+  "real_progress_response_validation": "a71d39bad4ac4b69a5d81d9541fe33e9",
+  "targets": [
+    "main",
+    "testing"
+  ],
+  "public_promotion": false
+}
