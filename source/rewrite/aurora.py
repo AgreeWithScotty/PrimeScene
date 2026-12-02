@@ -694,6 +694,7 @@ class AuroraHome(xbmcgui.WindowXML):
     def _restore_controls(self, stage):
         """A live Python window can outlive Kodi's native view controls/textures."""
         started = monotonic()
+        self.setProperty('StartupSplash','');self.setProperty('StartupNotice','')
         before_view = self.getCurrentContainerId()
         before_size = self.getListSize()
         if xbmcgui.getCurrentWindowId() != self.window_id:
@@ -839,8 +840,11 @@ class AuroraHome(xbmcgui.WindowXML):
         self.play_worker = Thread(target=self._play_loop, name='PrimeTitleActions', daemon=True)
         self.visual_worker = Thread(target=self._visual_loop, name='PrimeVisuals', daemon=True)
         self.genre_worker = Thread(target=self._genre_loop,name='PrimeGenres',daemon=True)
-        self._startup={'started':monotonic(),'signature':None,'bound_at':None}
-        self._genre_discovery='pending';self._genre_warm_signature=None;self.setProperty('StartupSplash','1');self.setProperty('StartupNotice','')
+        self._startup=None
+        self._artwork_observation={'started':monotonic(),'signature':None}
+        self._genre_discovery='pending';self._genre_warm_signature=None
+        self.setProperty('StartupSplash','');self.setProperty('StartupNotice','')
+        self.setProperty('ArtworkRecovery','1')
         self.setProperty('GenreEntryFocus','1')
         self._show_genres(301,focus_grid=False)
         self.setFocusId(301)
@@ -849,10 +853,10 @@ class AuroraHome(xbmcgui.WindowXML):
         self.performance({'event':'interface_configuration','stage':'presentation',
             'content_columns':4,'content_rows':1,'content_flow':'horizontal_fixedlist','content_card_ratio':'16:9','base_background':'000000',
             'genre_artwork':'preloaded_amazon_title_backdrops','genre_layout':'expanding_cinematic_planes',
-            'startup_splash_min_seconds':3,'startup_artwork_notice_after_seconds':25,'bundled_genre_backgrounds':False,
+            'startup_splash_min_seconds':0,'startup_waits_for_artwork':False,'bundled_genre_backgrounds':False,
             'startup_artwork_section':'movies','startup_artwork_count':4,'remaining_genres_continue':True,
             'presentation_revision':'personal-lists-distinct-art-recovery-draft','genre_artwork_metadata_pages_per_genre':1,
-            'startup_artwork_max_wait_seconds':45,'startup_waits_for_tv_metadata':False,
+            'startup_artwork_max_wait_seconds':0,'startup_waits_for_tv_metadata':False,
             'genre_plane_width':1600,'genre_edge_plane_width':1760,'genre_spine_width':160,'genre_transition_ms':320,
             'genre_preview_first_pages':2,'genre_preview_lane':'separate_from_startup_pagination',
             'native_binding_retained_when_confirmed':True,'result':'success'})
@@ -862,6 +866,9 @@ class AuroraHome(xbmcgui.WindowXML):
         self.visual_worker.start()
         self.genre_worker.start()
         self.return_worker.start()
+        self.performance({'event':'startup_splash_released','stage':'native_controls_initialized',
+            'artwork_wait':False,'metadata_wait':False,'maximum_artwork_wait_seconds':0,
+            'background_preload_continues':True,'selected_control':self.getFocusId(),'result':'success'})
         if self.launch_diagnostics is not None:
             self.launch_diagnostics({'event': 'interface_ready', 'signed_in': True,
                                      'current_window_id': xbmcgui.getCurrentWindowId()})
@@ -2143,7 +2150,9 @@ class AuroraHome(xbmcgui.WindowXML):
                 'exception':exception_details(error),'result':'failure'})
             if xbmc.getCondVisibility('Window.IsVisible(fullscreenvideo)'):
                 self.stop.wait(0.2);continue
-            self._report_display_text()
+            try:self._report_display_text()
+            except Exception as error:self.performance({'event':'display_text_reporting_failed','stage':'visual_worker',
+                'exception':exception_details(error),'result':'failure'})
             try:self._prepare_catalog_preload()
             except Exception as error:self.performance({'event':'catalog_visual_preload_failed','stage':'preload_artwork',
                 'exception':exception_details(error),'result':'failure'})
@@ -2280,7 +2289,7 @@ class AuroraHome(xbmcgui.WindowXML):
         gallery,cache=self.genre_backdrops,self.genre_image_cache
         if gallery is None or cache is None:return
         if self._genre_discovery=='failed' and self._startup is None and monotonic()>=getattr(self,'_genre_retry_at',0):
-            self._genre_retry_at=monotonic()+60;self._genre_discovery='pending'
+            self._genre_retry_at=monotonic()+15;self._genre_discovery='pending'
             self.genre_requested.add('movies');self.genre_jobs.put('movies')
             self.performance({'event':'background_genre_discovery_retry','stage':'genre_grid','result':'retrying'})
         with self.lock:rows=list(self.genre_cache.get('movies',[]))
@@ -2302,14 +2311,16 @@ class AuroraHome(xbmcgui.WindowXML):
                 self._track_tile_art(image);self._track_tile_art(local)
 
     def _advance_startup(self):
-        if self.stop.is_set():return
-        startup=self._startup
-        if startup is None and not self.getProperty('ArtworkRecovery'):return
-        now=monotonic();elapsed=now-startup['started'] if startup else 0
+        """Observe artwork readiness after the interface is already usable."""
+        if self.stop.is_set() or not self.getProperty('ArtworkRecovery'):return
+        observation=getattr(self,'_artwork_observation',None)
+        if observation is None:
+            observation={'started':monotonic(),'signature':None};self._artwork_observation=observation
         required=ready=pending=unavailable=0;images=[]
         gallery,cache=self.genre_backdrops,self.genre_image_cache
         if gallery is not None and cache is not None:
-            for row in self.genre_cache.get('movies',[])[:4]:
+            with self.lock:rows=list(self.genre_cache.get('movies',[])[:4])
+            for row in rows:
                 required+=1;address=row['address'];image=gallery.image('movies',address)
                 status=gallery.state('movies',address)
                 if image:
@@ -2320,54 +2331,19 @@ class AuroraHome(xbmcgui.WindowXML):
                 else:unavailable+=1
                 images.append(dict(status,genre=row['title'],genre_address=route(address),image_address=route(image) if image else None))
         else:pending=1
-        complete=required>0 and pending==0 and unavailable==0
-        if startup is None:
-            if complete:
-                self.setProperty('ArtworkRecovery','')
-                if self.getProperty('GenreMessage')=='Some Prime Video artwork is not available yet. You can browse while it retries.':self.setProperty('GenreMessage','')
-            return
         signature=(self._genre_discovery,required,ready,pending,unavailable)
-        if signature!=startup['signature']:
-            startup['signature']=signature
-            self.performance({'event':'startup_artwork_progress','stage':'startup_preload','discovery':signature[0],
-                'section':'movies','target_images':4,'visible_images_required':required,'visible_images_ready':ready,
+        if signature!=observation['signature']:
+            observation['signature']=signature
+            self.performance({'event':'startup_artwork_progress','stage':'background_artwork',
+                'discovery':signature[0],'section':'movies','target_images':4,
+                'visible_images_required':required,'visible_images_ready':ready,
                 'pending':pending,'unavailable':unavailable,'images':images,
-                'elapsed_ms':round(elapsed*1000),'result':'preparing'})
-        if self._genre_discovery=='failed' and elapsed<45 and startup.get('discovery_retries',0)<2:
-            if now>=startup.get('retry_at',0):
-                startup['discovery_retries']=startup.get('discovery_retries',0)+1;startup['retry_at']=now+5
-                self._genre_discovery='pending';self.genre_requested.add('movies');self.genre_jobs.put('movies')
-                self.performance({'event':'startup_discovery_retried','stage':'startup_preload',
-                    'artwork_attempt':startup['discovery_retries']+1,'elapsed_ms':round(elapsed*1000),'result':'retrying'})
-        if complete and startup['bound_at'] is None:startup['bound_at']=now
-        if not complete:startup['bound_at']=None
-        settled=complete and now-startup['bound_at']>=.2
-        if elapsed<3 or not settled and elapsed<45:return
-        if self._startup is not startup:return
-        if not settled:
-            try:
-                available=[i for i,row in enumerate(self._genre_rows)
-                    if self._tile_items.get(row['path']) is not None and self._tile_items[row['path']].getProperty('TileArt')]
-                if available:
-                    listing=self.getControl(410);selected=listing.getSelectedPosition()
-                    if selected not in available:listing.selectItem(available[0])
-            except Exception as error:self.performance({'event':'startup_recovery_selection_failed','stage':'startup_preload',
-                'exception':exception_details(error),'result':'failure'})
-            self.setProperty('ArtworkRecovery','1')
-            self.setProperty('GenreMessage','Some Prime Video artwork is not available yet. You can browse while it retries.')
-            self.performance({'event':'startup_artwork_recovery','stage':'startup_preload',
-                'elapsed_ms':round(elapsed*1000),'visible_images_required':required,'visible_images_ready':ready,
-                'pending':pending,'unavailable':unavailable,'images':images,'discovery':self._genre_discovery,
-                'navigation_unblocked':True,'metadata_retries_continue':True,'result':'partial' if ready else 'unavailable'})
-        self._startup=None;self.setProperty('StartupSplash','');self.setProperty('StartupNotice','')
-        try:self.setFocusId(301)
-        except Exception as error:self.performance({'event':'startup_focus_failed','stage':'startup_preload',
-            'exception':exception_details(error),'result':'failure'})
-        self.performance({'event':'startup_splash_released','stage':'startup_preload','elapsed_ms':round(elapsed*1000),
-            'visible_images_required':required,'visible_images_ready':ready,'unavailable':unavailable,
-            'pending':pending,'minimum_display_seconds':3,'maximum_artwork_wait_seconds':45,
-            'backgrounds_bundled':False,'background_preload_continues':True,'selected_control':self.getFocusId(),
-            'result':'success' if settled else 'partial' if ready else 'unavailable'})
+                'elapsed_ms':round((monotonic()-observation['started'])*1000),
+                'navigation_blocked':False,'result':'success' if required and ready==required else 'preparing'})
+        if required and ready==required:
+            self.setProperty('ArtworkRecovery','')
+            if self.getProperty('GenreMessage')=='Some Prime Video artwork is not available yet. You can browse while it retries.':
+                self.setProperty('GenreMessage','')
 
     def _detail_loop(self):
         while not self.stop.is_set():
