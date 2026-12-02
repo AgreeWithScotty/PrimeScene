@@ -1,0 +1,38 @@
+{
+  "version": "0.2.79",
+  "previous": "0.2.78",
+  "files": 191,
+  "bytes": 7399738,
+  "sha256": "3ccf1e24b51d0d188243714bc32b4fd4824aa1e87ebfc552bb1edea4175bcebb",
+  "changes": [
+    "Open the interface without waiting for genre artwork; continue original-quality artwork loading in the background.",
+    "Remove the long launch-cover closing animation and close the exact owned dialog; clear startup overlays on reactivation.",
+    "On each version change, clear derived add-on data and reset non-login preferences while preserving saved sign-in and downloaded Chrome.",
+    "Preserve Chrome verification metadata, rebuild adapter/cache data, and defer cleanup during active playback, interface or sign-in.",
+    "Discard unusable cached artwork headers and record redacted startup, update-cleanup and retry outcomes.",
+    "Use the release channel for update checks and keep public repository feeds separate from development installers."
+  ],
+  "changed": [
+    "README.md",
+    "addon.xml",
+    "changelog.txt",
+    "check_updates.py",
+    "default.py",
+    "resources/lib/account_state.py",
+    "resources/lib/artwork_cache.py",
+    "resources/lib/aurora.py",
+    "resources/lib/profile_bootstrap.py",
+    "resources/lib/profile_update.py",
+    "resources/lib/service_host.py",
+    "resources/skins/Default/1080i/PrimeSceneLaunch.xml"
+  ],
+  "native_files_unchanged": 13,
+  "saved_login_and_runtime_preservation_checked": true,
+  "actual_filesystem_attempt": "c90e46847fe145b3817b489341371a6c",
+  "third_party_startup_failure_reproduced": false,
+  "Kodi_UI_or_provider_playback_tested": false,
+  "publication_state": "prepared_main_testing",
+  "public_release_promoted": false,
+  "previous_unpublished_candidate_sha256": "4741ca85cf6818c3bd7ed53eb1e1de372f8b7f400f5ac14e5214c2ec710ab4dd",
+  "channel_routing_corrected": true
+}

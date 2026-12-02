@@ -1,11 +1,11 @@
-# Smooth Prime 0.2.78
+# Smooth Prime 0.2.79
 
-- Replace the installer LICENSE with a component index; preserve full GPL text and separate helper/upstream terms.
-- Recover fractional percentage values and deeply nested episode watch states from Amazon responses.
-- Fill missing played/remaining times from the exact declared playback subject in background detail reads; keep watch state fresh.
-- Add a one-shot detailed Stop capture with temporary auto-restored Kodi logging, actual audio formats and Windows display/compositor evidence.
-- Export one complete diagnostic report from Settings. The physical Stop blackout remains under investigation.
+- Open the interface without waiting for genre artwork; continue original-quality artwork loading in the background.
+- Remove the long launch-cover closing animation and close the exact owned dialog; clear startup overlays on reactivation.
+- On each version change, clear derived add-on data and reset non-login preferences while preserving saved sign-in and downloaded Chrome.
+- Preserve Chrome verification metadata, rebuild adapter/cache data, and defer cleanup during active playback, interface or sign-in.
+- Discard unusable cached artwork headers and record redacted startup, update-cleanup and retry outcomes.
 
-The installed LICENSE is a component index (mirrored as PACKAGE-LICENSE.txt). Application GPL text remains in LICENSE and licenses/GPL-3.0-only.txt. Native helper/adapter terms, binaries, runtime pin and obfuscation are unchanged. All Python/XML source is in the installer.
+Actual local-profile file checks verified credential/runtime byte preservation, Windows file-lock failure/retry, corrupt-marker handling and unusable image-cache removal. The reported third-party startup failure was not reproduced. No Kodi/provider playback or native/DRM change. Installed source/license scopes are retained.
 
-Capture: Settings > Diagnostics > Capture next playback Stop (Windows); play and stop within two minutes, wait ten seconds, then export the complete report. This new capture is needed because INFO-level logs do not contain actual WASAPI sink formats. No new physical NUC playback or blackout fix is claimed.
+- Use the release channel for update checks and keep public repository feeds separate from development installers.

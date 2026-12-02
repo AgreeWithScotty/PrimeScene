@@ -14,7 +14,9 @@ ADDON_ID = 'plugin.video.primeinterface'
 STATE_FILE = 'account-state.db'
 NEUTRAL_FILES = {STATE_FILE, STATE_FILE + '-journal', STATE_FILE + '-wal', STATE_FILE + '-shm',
                  'signin-lock.db', 'signin-lock.db-journal', 'display-continuity-lease.json',
-                 'stop-capture-lease.json','stop-capture-lease.tmp'}
+                 'stop-capture-lease.json','stop-capture-lease.tmp',
+                 'profile-update.json','profile-update-lock.db','profile-update-lock.db-journal',
+                 'profile-update-lock.db-wal','profile-update-lock.db-shm'}
 
 
 @contextmanager
