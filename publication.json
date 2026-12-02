@@ -1,12 +1,12 @@
 {
-  "base_url": "https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/main/",
+  "base_url": "https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/release/",
   "app_version": "0.2.62",
   "files": {
     ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "LICENSE": "8b1ba204bb69a0ade2bfcf65ef294a920f6bb361b317dba43c7ef29d96332b9b",
     "README.md": "863d49121621a2fb2b6354a5d281c98a88b2adb77f8341096eb2f59241d22b7d",
     "docs/.nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "docs/index.html": "464387b9175d00e635b90aa2d1891725ec1e0c32c46eeb0308075adb80ac7bc8",
+    "docs/index.html": "74d6dd104ff2b257cdc96cc7ab07cccb935d7006499eb7126670c4d027247a47",
     "docs/repository.primescene-0.1.1.zip": "a869e69d26915d5a8273d3c7bf21629fe9b22bf1fe348eb8f281c3badfe902d4",
     "docs/screenshots/genre-horror.png": "c32cb0af0987a446e799de24841feea9d135aa63496085415654019efcf89ebc",
     "docs/screenshots/genre-kids-family.png": "fea3865b3a5c4781ae546b4e5357deb65dcd9be7e5d373c2caf7e09488a8aad5",
@@ -178,8 +178,8 @@
     "packages/plugin.video.primeinterface/plugin.video.primeinterface-0.2.8.zip": "ca74bb5785141fb204fda9c81de1c9df76504acb06a75a6bd5b382252a3c3ee6",
     "packages/plugin.video.primeinterface/plugin.video.primeinterface-0.2.9.zip": "ba35de7cd507a7ed4e07e38ead0e9c33869aede53b50494d30729079071957ac",
     "packages/plugin.video.primeinterface/resources/skins/Default/media/splash.png": "45e769528a0d404e01c8e564c8f5b18d188a8b695030d7bc128e74554a3eb147",
-    "packages/repository.primescene/addon.xml": "73cdf0a9b34fb67c185bc93eb75c57b7150d440095b0ccf1bbe483928de966f6",
-    "packages/repository.primescene/icon.png": "39d6952cc6fb41a4a1c22a8f8ac4243ece0d02562ff084b73e405d6b13ff0d07",
+    "packages/repository.primescene/addon.xml": "4f4bf7308c4e7db5ad7b7917ccb3271cd151d587a01021134ef5868418905b05",
+    "packages/repository.primescene/icon.png": "e2c17b95e8f95036ddce3f608c48b231842fbd4473b7a2294dfef07ae75ab66c",
     "packages/repository.primescene/repository.primescene-0.1.0.zip": "cf5b18c11aa571e4cf24c42f8a8597a664981763af49a5875b40e888b6f19bc4",
     "packages/repository.primescene/repository.primescene-0.1.1.zip": "a869e69d26915d5a8273d3c7bf21629fe9b22bf1fe348eb8f281c3badfe902d4",
     "packages/repository.primescene/repository.primescene-0.1.2.zip": "42c81e9aa791cb9b530ccf98e027a49325e8303b1d81bbb71cbb1c4c860db145",
@@ -455,8 +455,8 @@
     "tools/package_tv_artwork_release.py": "a90eee1558f185b53436a73db2dd0dbf23ab16a6f669a69ef0169651ac407675",
     "tools/test_aurora_ui.py": "fe3c790a36068f1006421fa3e3f9822f25d1510cddb855155bdc0abc9a40b021",
     "tools/test_playback_handoff.py": "e46fb864290b153132709e708dfca0b9ee283b32b20089f7bb4b65d43f310b0d",
-    "addons.xml": "afd57a1cb77f8b5f111993458e0d91a5fb86cff4b05e6cb5b2966d6a1fdc5c69",
-    "addons.xml.md5": "44f51e185e307c268fe8bd927a9053109adc5202c87256c3d3f92a0d1ee0b01d",
+    "addons.xml": "3d11f6c5844bd0412f7698afdb18f340ffe8e86fef79323a7db7de2ef330aa88",
+    "addons.xml.md5": "33364e7c6a4c9ed47c06feb478d7d9b3a9cf484e35bbd3faa0717e20af922c63",
     "packages/plugin.video.primeinterface/changelog-0.2.59.txt": "191651c0d31e5065bcac40ca2509c218cbb3c7afaefe78a5586351cff270ccf7",
     "packages/plugin.video.primeinterface/plugin.video.primeinterface-0.2.59.zip": "1c57d25871d58e49add251ae71e857f39a53cb3dc679e495ab07476bc8da5643",
     "source/rewrite/addon.xml": "572819b14075415d5c6ac9cd54c697564099cdc947d05bf7fea255fa69c444dd",
@@ -491,6 +491,12 @@
     "packages/plugin.video.primeinterface/changelog-0.2.62.txt": "e0cf4aa083eb8fb664c1115743ebac2eb3aa760442bf907475e3a378ce31a91f",
     "packages/plugin.video.primeinterface/plugin.video.primeinterface-0.2.62.zip": "4478679faf04f5dde23231b5a455815da7cc0fbbdc9e08ed6999eca873ff5003",
     "source/rewrite/change-0.2.62.json": "e017f704d1123c59743277cd20fe24fddb23b4fc71362ba2fc34ad5b791e9af3",
-    "source/rewrite/ACCUMULATED_FIXES_0.2.62.md": "306f7af3f27aa894abc95d3f8703b97f6c260ed33628f19c640a8b435b5cbb5f"
-  }
+    "source/rewrite/ACCUMULATED_FIXES_0.2.62.md": "306f7af3f27aa894abc95d3f8703b97f6c260ed33628f19c640a8b435b5cbb5f",
+    "docs/repository.primescene-0.1.4.zip": "20587b24199da8e30caeb171139126e97ec37d9eef059b7dff85cf90103c8ca6",
+    "packages/repository.primescene/fanart.jpg": "4e6e928c89e572e4c7dfabe890cff03a2d78451801bd55188c15028ddcdc9fdb",
+    "packages/repository.primescene/LICENSE": "8b1ba204bb69a0ade2bfcf65ef294a920f6bb361b317dba43c7ef29d96332b9b",
+    "packages/repository.primescene/repository.primescene-0.1.4.zip": "20587b24199da8e30caeb171139126e97ec37d9eef059b7dff85cf90103c8ca6"
+  },
+  "repository_version": "0.1.4",
+  "public_index_source": "https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/release/addons.xml"
 }

@@ -1,24 +1,25 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="repository.primescene" name="Prime Scene Repository" version="0.1.2" provider-name="Prime Scene contributors">
+<?xml version='1.0' encoding='utf-8'?>
+<addon id="repository.primescene" name="ScottyWins Repository" version="0.1.4" provider-name="Scott">
   <requires>
-    <import addon="xbmc.addon" version="21.0.0"/>
+    <import addon="xbmc.addon" version="21.0.0" />
   </requires>
-  <extension point="xbmc.addon.repository" name="Prime Scene Repository">
+  <extension point="xbmc.addon.repository" name="ScottyWins Repository">
     <dir>
-      <info compressed="false">https://agreewithscotty.github.io/ScottyWins/addons.xml</info>
-      <checksum verify="md5">https://agreewithscotty.github.io/ScottyWins/addons.xml.md5</checksum>
-      <datadir zip="true">https://agreewithscotty.github.io/ScottyWins/</datadir>
+      <info compressed="false">https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/release/addons.xml</info>
+      <checksum verify="md5">https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/release/addons.xml.md5</checksum>
+      <datadir zip="true">https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/release/packages/</datadir>
     </dir>
   </extension>
   <extension point="xbmc.addon.metadata">
-    <summary lang="en_GB">Prime Scene releases and updates</summary>
-    <description lang="en_GB">Delivers updates for the standalone Prime Scene add-on. The index is now hosted by ScottyWins.</description>
+    <summary lang="en_GB">Public Smooth Prime releases</summary>
+    <description lang="en_GB">Installs public Smooth Prime releases from the PrimeScene release branch.</description>
     <platform>all</platform>
     <license>GPL-3.0-or-later</license>
-    <source>https://github.com/AgreeWithScotty/ScottyWins</source>
-    <news>0.1.2[CR]- Repository index moved to ScottyWins.</news>
+    <source>https://github.com/AgreeWithScotty/PrimeScene</source>
+    <news>0.1.4[CR]- Read the release branch for public updates and packages; stop using development main.</news>
     <assets>
       <icon>icon.png</icon>
+      <fanart>fanart.jpg</fanart>
     </assets>
   </extension>
 </addon>

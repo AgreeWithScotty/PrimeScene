@@ -24,27 +24,28 @@
     <news>0.2.62[CR]- Read Amazon My Stuff pagination metadata and keep readable Watchlist titles with an explicit retry notice if later pages fail.[CR]- Prepare focused TV seasons in the background, share pending title reads and reuse decoded TV documents.[CR]- Show Amazon location-refusal details and record playback failures separately from user cancellations.[CR]- Use one fixed content-title size and one smaller continuation size, with equal canvases and wrapped overflow.[CR]- Request original-quality Amazon artwork for cards, posters, backgrounds, genres and Extras; remove reduced-size cache reuse.[CR]- Expand redacted pagination, artwork selection, source dimensions, provider-error and timing diagnostics.</news>
   </extension>
 </addon>
-  <addon id="repository.primescene" name="Prime Scene Repository" version="0.1.2" provider-name="Prime Scene contributors">
-    <requires>
-      <import addon="xbmc.addon" version="21.0.0"/>
-    </requires>
-    <extension point="xbmc.addon.repository" name="Prime Scene Repository">
-      <dir>
-        <info compressed="false">https://agreewithscotty.github.io/ScottyWins/addons.xml</info>
-        <checksum verify="md5">https://agreewithscotty.github.io/ScottyWins/addons.xml.md5</checksum>
-        <datadir zip="true">https://agreewithscotty.github.io/ScottyWins/</datadir>
-      </dir>
-    </extension>
-    <extension point="xbmc.addon.metadata">
-      <summary lang="en_GB">Prime Scene releases and updates</summary>
-      <description lang="en_GB">Delivers updates for the standalone Prime Scene add-on. The index is now hosted by ScottyWins.</description>
-      <platform>all</platform>
-      <license>GPL-3.0-or-later</license>
-      <source>https://github.com/AgreeWithScotty/ScottyWins</source>
-      <news>0.1.2[CR]- Repository index moved to ScottyWins.</news>
-      <assets>
-        <icon>icon.png</icon>
-      </assets>
-    </extension>
-  </addon>
+  <addon id="repository.primescene" name="ScottyWins Repository" version="0.1.4" provider-name="Scott">
+  <requires>
+    <import addon="xbmc.addon" version="21.0.0" />
+  </requires>
+  <extension point="xbmc.addon.repository" name="ScottyWins Repository">
+    <dir>
+      <info compressed="false">https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/release/addons.xml</info>
+      <checksum verify="md5">https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/release/addons.xml.md5</checksum>
+      <datadir zip="true">https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/release/packages/</datadir>
+    </dir>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="en_GB">Public Smooth Prime releases</summary>
+    <description lang="en_GB">Installs public Smooth Prime releases from the PrimeScene release branch.</description>
+    <platform>all</platform>
+    <license>GPL-3.0-or-later</license>
+    <source>https://github.com/AgreeWithScotty/PrimeScene</source>
+    <news>0.1.4[CR]- Read the release branch for public updates and packages; stop using development main.</news>
+    <assets>
+      <icon>icon.png</icon>
+      <fanart>fanart.jpg</fanart>
+    </assets>
+  </extension>
+</addon>
   </addons>
