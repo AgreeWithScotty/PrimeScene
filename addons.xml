@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <addons>
-  <addon id="plugin.video.primeinterface" name="Smooth Prime" version="0.2.78" provider-name="AgreeWithScotty">
+  <addon id="plugin.video.primeinterface" name="Smooth Prime" version="0.2.62" provider-name="AgreeWithScotty">
   <requires>
     <import addon="xbmc.python" version="3.0.1" />
     <import addon="script.module.inputstreamhelper" version="0.8.6" />
@@ -12,7 +12,7 @@
   <extension point="xbmc.addon.metadata">
     <platform>all</platform>
     <reuselanguageinvoker>false</reuselanguageinvoker>
-    <license>GPL-3.0-only; LicenseRef-Smooth-Prime-Helper; third-party licenses</license>
+    <license>GPL-3.0-only</license>
     <source>https://github.com/AgreeWithScotty/PrimeScene</source>
     <assets>
       <icon>icon.png</icon>
@@ -21,7 +21,31 @@
     <summary lang="en_GB">Smooth Prime: Prime Video in the Aurora Cinema interface</summary>
     <description lang="en_GB">Smooth Prime is maintained by AgreeWithScotty. Catalog, account authentication, HTTPS transport, media resources, Widevine license relay, subtitles and playback lifecycle use independently written implementations. The dedicated Aurora interface is adapted from Scott's SmoothFlix. Not affiliated with Amazon. See NOTICE.md for asset and dependency licenses.</description>
     <disclaimer lang="en_GB">Uses your own Amazon account and Kodi InputStream Adaptive with Widevine. Not affiliated with Amazon.</disclaimer>
-    <news>0.2.78[CR]- Replace the installer LICENSE with a component index; preserve full GPL text and separate helper/upstream terms.[CR]- Recover fractional percentage values and deeply nested episode watch states from Amazon responses.[CR]- Fill missing played/remaining times from the exact declared playback subject in background detail reads; keep watch state fresh.[CR]- Add a one-shot detailed Stop capture with temporary auto-restored Kodi logging, actual audio formats and Windows display/compositor evidence.[CR]- Export one complete diagnostic report from Settings. The physical Stop blackout remains under investigation.</news>
+    <news>0.2.62[CR]- Read Amazon My Stuff pagination metadata and keep readable Watchlist titles with an explicit retry notice if later pages fail.[CR]- Prepare focused TV seasons in the background, share pending title reads and reuse decoded TV documents.[CR]- Show Amazon location-refusal details and record playback failures separately from user cancellations.[CR]- Use one fixed content-title size and one smaller continuation size, with equal canvases and wrapped overflow.[CR]- Request original-quality Amazon artwork for cards, posters, backgrounds, genres and Extras; remove reduced-size cache reuse.[CR]- Expand redacted pagination, artwork selection, source dimensions, provider-error and timing diagnostics.</news>
+  </extension>
+</addon>
+  <addon id="repository.primescene" name="ScottyWins Repository" version="0.1.4" provider-name="Scott">
+  <requires>
+    <import addon="xbmc.addon" version="21.0.0" />
+  </requires>
+  <extension point="xbmc.addon.repository" name="ScottyWins Repository">
+    <dir>
+      <info compressed="false">https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/release/addons.xml</info>
+      <checksum verify="md5">https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/release/addons.xml.md5</checksum>
+      <datadir zip="true">https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/release/packages/</datadir>
+    </dir>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="en_GB">Public Smooth Prime releases</summary>
+    <description lang="en_GB">Installs public Smooth Prime releases from the PrimeScene release branch.</description>
+    <platform>all</platform>
+    <license>GPL-3.0-or-later</license>
+    <source>https://github.com/AgreeWithScotty/PrimeScene</source>
+    <news>0.1.4[CR]- Read the release branch for public updates and packages; stop using development main.</news>
+    <assets>
+      <icon>icon.png</icon>
+      <fanart>fanart.jpg</fanart>
+    </assets>
   </extension>
 </addon>
   </addons>

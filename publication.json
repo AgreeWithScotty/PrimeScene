@@ -2,10 +2,10 @@
   "base_url": "https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/main/",
   "app_version": "0.2.78",
   "files": {
-    "addons.xml": "85df1562077f86e556046ccf40acfacb183d613bd0859d07debef269b190abca",
-    "addons.xml.md5": "0b50c7440437573f333a8e70217167ea6eb057cacf2b8d71c16c157cd6bbae80",
+    "addons.xml": "3d11f6c5844bd0412f7698afdb18f340ffe8e86fef79323a7db7de2ef330aa88",
+    "addons.xml.md5": "33364e7c6a4c9ed47c06feb478d7d9b3a9cf484e35bbd3faa0717e20af922c63",
     "LICENSE": "9cde3c70efddf57d01835501762961bac4ceb81250cf82f600fcfb9e534f6008",
-    "README.md": "8a8716e1b66ccf937283bb2c82d0100856dc94a86341f07845b32e9d31cc7a0c",
+    "README.md": "48abfbaf1b9ccd5f4105087e5dfd22208f21699032de65aa7c875046b9540c35",
     "packages/plugin.video.primeinterface/changelog-0.2.77.txt": "4984d6aebd3ef306407bf7cab717e97542bcdefb19e846b28b4cbf54d2dd885f",
     "packages/plugin.video.primeinterface/plugin.video.primeinterface-0.2.77.zip": "ed4c32925a24808f478b7ea30e5af1f4013c3e41f104643522d95a4bbecd2935",
     "source/native-chrome-cdm/adapter-build.ninja": "9dc360244b466f5d86447ba751e74fd3f830d6a964d88035295b9e322242dcab",
@@ -70,7 +70,19 @@
     "source/rewrite/windows_display.py": "ff92707b2749b5af114547e9e73fa46d6890821b6bfa21726581165b56e2db81",
     "source/rewrite/windows_stop_trace.py": "90d6ca2bb852c9c5c155c854a55b3948c4296e545625e226381d28ff9baf57f6",
     "source/rewrite/licenses/GPL-3.0-only.txt": "8b1ba204bb69a0ade2bfcf65ef294a920f6bb361b317dba43c7ef29d96332b9b",
-    "source/rewrite/language/resource.language.en_gb/strings.po": "3e14678ed31074d248aa5e1b37a8d20f9248452ca7c1c356f9e16cc667b424a1"
+    "source/rewrite/language/resource.language.en_gb/strings.po": "3e14678ed31074d248aa5e1b37a8d20f9248452ca7c1c356f9e16cc667b424a1",
+    "development/addons.xml": "85df1562077f86e556046ccf40acfacb183d613bd0859d07debef269b190abca",
+    "development/addons.xml.md5": "0b50c7440437573f333a8e70217167ea6eb057cacf2b8d71c16c157cd6bbae80",
+    "docs/index.html": "74d6dd104ff2b257cdc96cc7ab07cccb935d7006499eb7126670c4d027247a47",
+    "docs/repository.primescene-0.1.4.zip": "20587b24199da8e30caeb171139126e97ec37d9eef059b7dff85cf90103c8ca6",
+    "packages/plugin.video.primeinterface/icon.png": "332ea2a2f91e6cbb4e6470ae6b66e94b9c25b42f4b00cb9322a3d1543a3fad62",
+    "packages/plugin.video.primeinterface/plugin.video.primeinterface-0.2.62.zip": "4478679faf04f5dde23231b5a455815da7cc0fbbdc9e08ed6999eca873ff5003",
+    "packages/repository.primescene/addon.xml": "4f4bf7308c4e7db5ad7b7917ccb3271cd151d587a01021134ef5868418905b05",
+    "packages/repository.primescene/fanart.jpg": "4e6e928c89e572e4c7dfabe890cff03a2d78451801bd55188c15028ddcdc9fdb",
+    "packages/repository.primescene/icon.png": "e2c17b95e8f95036ddce3f608c48b231842fbd4473b7a2294dfef07ae75ab66c",
+    "packages/repository.primescene/LICENSE": "8b1ba204bb69a0ade2bfcf65ef294a920f6bb361b317dba43c7ef29d96332b9b",
+    "packages/repository.primescene/repository.primescene-0.1.4.zip": "20587b24199da8e30caeb171139126e97ec37d9eef059b7dff85cf90103c8ca6",
+    "packages/plugin.video.primeinterface/resources/skins/Default/media/splash.png": "45e769528a0d404e01c8e564c8f5b18d188a8b695030d7bc128e74554a3eb147"
   },
   "license_scopes": {
     "application": "GPL-3.0-only",
@@ -79,5 +91,8 @@
     "required_MPL_source": "source/native-chrome-cdm/MPL-2.0-NSPR-source.zip"
   },
   "repository_baseline": "fresh user-created main/testing roots; no old history restored",
-  "repository_license_scope": "per-component; root LICENSE is a scope index, not a blanket GPL grant"
+  "repository_license_scope": "per-component; root LICENSE is a scope index, not a blanket GPL grant",
+  "repository_version": "0.1.4",
+  "public_index_source": "https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/release/addons.xml",
+  "development_index": "development/addons.xml"
 }

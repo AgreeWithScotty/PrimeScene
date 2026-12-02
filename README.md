@@ -26,3 +26,10 @@ on-screen Kodi/NUC rendering test. Obfuscation does not prevent copying an entir
 binary. All accumulated fixes are retained.
 
 This installer is on main and testing only. No public/stable release promotion.
+
+
+Public updates use the release branch. The root addons.xml on main is a legacy
+stable compatibility feed for older public repository installations; it must
+never advertise development builds. The development candidate index is
+development/addons.xml. The testing branch exposes that candidate through its
+own root addons.xml. Main and testing therefore retain channel-specific indexes.
