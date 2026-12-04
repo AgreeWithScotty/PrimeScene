@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <window>
     <zorder>20</zorder>
-    <!-- Close immediately through the owning Python dialog object. A closing
-         animation must never cover an already usable application window. -->
+    <!-- Closing releases the modal activation block but keeps this image over
+         Kodi's directory until the application controls are ready. Python hides
+         this exact image at handoff; the animation is only a short safety cap. -->
+    <animation effect="fade" start="100" end="100" time="750">WindowClose</animation>
     <controls>
-        <control type="image">
+        <control type="image" id="9910">
             <left>0</left>
             <top>0</top>
             <width>1920</width>

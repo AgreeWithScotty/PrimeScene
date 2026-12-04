@@ -1,11 +1,5 @@
-# Smooth Prime 0.2.79
+# Smooth Prime 0.2.80
 
-- Open the interface without waiting for genre artwork; continue original-quality artwork loading in the background.
-- Remove the long launch-cover closing animation and close the exact owned dialog; clear startup overlays on reactivation.
-- On each version change, clear derived add-on data and reset non-login preferences while preserving saved sign-in and downloaded Chrome.
-- Preserve Chrome verification metadata, rebuild adapter/cache data, and defer cleanup during active playback, interface or sign-in.
-- Discard unusable cached artwork headers and record redacted startup, update-cleanup and retry outcomes.
+Fix the opening transition that exposed Kodi's file directory after 0.2.79 closed the launch cover before activating the main window. The owned dialog starts a short opaque closing animation so it stops blocking native window activation while remaining over the directory. When application controls are ready, Python hides that dialog's own image control immediately. The 750-millisecond animation is an expiry cap, not a mandatory delay or an artwork gate.
 
-Actual local-profile file checks verified credential/runtime byte preservation, Windows file-lock failure/retry, corrupt-marker handling and unusable image-cache removal. The reported third-party startup failure was not reproduced. No Kodi/provider playback or native/DRM change. Installed source/license scopes are retained.
-
-- Use the release channel for update checks and keep public repository feeds separate from development installers.
+Diagnostics report the window activation, elapsed closing time, owned control visibility, unavailable/expired controls and cleanup outcomes. Source/manifest/archive checks do not establish a physical screen result; no Kodi UI/provider playback run was performed for this change. Login/runtime preservation, native playback files, component license scopes and public-channel routing are unchanged.
