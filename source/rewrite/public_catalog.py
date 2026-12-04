@@ -93,6 +93,7 @@ class Card:
     progress_schema: str = ''
     progress_estimated: bool = False
     progress_identity: str = ''
+    watchlisted: bool = None
 
 
 @dataclass(frozen=True)
@@ -125,6 +126,9 @@ def _remember_card(cards, key, card):
     updates = {}
     for field in fields(Card):
         old, new = getattr(previous, field.name), getattr(card, field.name)
+        if field.name=='watchlisted':
+            if type(new) is bool and (old is None or new):updates[field.name]=new
+            continue
         if field.name == 'access_evidence':
             combined = merge_evidence(old, new)
             if combined != old:
@@ -402,6 +406,7 @@ def _json_card(node, page_url):
     # provider title/link. Do not silently erase those real titles from a list.
     entity=bool(node.get('titleID') or node.get('titleId') or _media_value(node))
     if title and (artwork or entity):
+        from .watchlist_actions import membership
         from .watch_home import progress_info
         watch=progress_info(node)
         duration=watch.pop('duration',None) or _duration_value(node)
@@ -419,7 +424,7 @@ def _json_card(node, page_url):
                     episode=_count_value(node.get('episodeNumber') if node.get('episodeNumber') not in (None, '')
                                          else node.get('episode')),
                     seasons=_seasons_value(node), landscape_url=landscape,
-                    access_evidence=access_evidence(node), **watch)
+                    access_evidence=access_evidence(node), watchlisted=membership(node.get('watchlistAction')), **watch)
     return None
 
 

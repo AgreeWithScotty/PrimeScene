@@ -63,6 +63,9 @@ def parse_detail(data,content_type,address,pluginid,observer):
     if not record:raise PublicCatalogError('Selected title metadata is missing. Open Diagnostics.')
     from .watch_home import identity_progress,declared_aliases
     info=_info(record)
+    from .watchlist_actions import membership
+    memberships={membership((s.get('watchlist') or {}).get(identifier)) for s in related}-{None}
+    if len(memberships)==1:info['watchlisted']=next(iter(memberships))
     info.update(identity_progress(related,identifier,record))
     kind=_kind(record);label=_text(record.get('title') or record.get('displayTitle'))
     if identifier in seasons:
@@ -86,6 +89,7 @@ def parse_detail(data,content_type,address,pluginid,observer):
         rows=[playable(pid,label,info,pluginid,'LiveStreaming' if kind=='live' else 'Feature')]
         rows[0]['identity_aliases']=declared_aliases(record,pid)
     if not rows:raise PublicCatalogError('Amazon returned no playable action for this selected title')
+    for row in rows:row['detail_url']=address
     observer({'event':'title_actions_parsed','stage':'title_parse','selected_kind':kind,
         'playable_actions':len(rows),'linked_seasons':len(seasons),'result':'success'})
     return {'rows':rows,'info':info,'seasons':list(seasons.values()),'selected_id':identifier,'next_url':None}

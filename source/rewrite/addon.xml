@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addon id="plugin.video.primeinterface" name="Smooth Prime" version="0.2.80" provider-name="AgreeWithScotty">
+<addon id="plugin.video.primeinterface" name="Smooth Prime" version="0.2.81" provider-name="AgreeWithScotty">
   <requires>
     <import addon="xbmc.python" version="3.0.1" />
     <import addon="script.module.inputstreamhelper" version="0.8.6" />
@@ -20,6 +20,6 @@
     <summary lang="en_GB">Smooth Prime: Prime Video in the Aurora Cinema interface</summary>
     <description lang="en_GB">Smooth Prime is maintained by AgreeWithScotty. Catalog, account authentication, HTTPS transport, media resources, Widevine license relay, subtitles and playback lifecycle use independently written implementations. The dedicated Aurora interface is adapted from Scott's SmoothFlix. Not affiliated with Amazon. See NOTICE.md for asset and dependency licenses.</description>
     <disclaimer lang="en_GB">Uses your own Amazon account and Kodi InputStream Adaptive with Widevine. Not affiliated with Amazon.</disclaimer>
-    <news>0.2.80[CR]- Keep the launch image over Kodi's file directory while the Smooth Prime window activates.[CR]- Hide the owned cover image as soon as the interface is ready, with a 750-millisecond maximum closing bridge and no artwork wait.[CR]- Record native window/control handoff timings and explicit image-hide outcomes without relying on global dialog IDs.</news>
+    <news>0.2.81[CR]- Add Add to Watchlist and Remove from Watchlist to each title's card menu, including the containing show/season for episode cards.[CR]- Use Amazon's fresh selected-title control and verify membership after changes; refresh Watchlist and discard responses from before an edit.[CR]- Accept Amazon playlists containing a startup Card and one Main feature, fixing the real Neagley episode response without changing the HD stream URLs.[CR]- Record Watchlist request/verification outcomes, cache revisions and selected playback playlist structure with redacted diagnostics.</news>
   </extension>
 </addon>
