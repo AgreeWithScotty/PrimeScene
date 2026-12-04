@@ -1,5 +1,7 @@
-# Smooth Prime 0.2.80
+# Smooth Prime 0.2.81
 
-Fix the opening transition that exposed Kodi's file directory after 0.2.79 closed the launch cover before activating the main window. The owned dialog starts a short opaque closing animation so it stops blocking native window activation while remaining over the directory. When application controls are ready, Python hides that dialog's own image control immediately. The 750-millisecond animation is an expiry cap, not a mandatory delay or an artwork gate.
+Add/remove Watchlist controls are available from the existing card context menu. The editor reads a fresh provider-declared control scoped to the selected title, posts that exact same-origin command once and verifies the resulting membership. Tokens stay in memory. Cached membership and previews are invalidated after edits; request revisions prevent older responses from restoring removed titles. Episode menus use the containing title's declared route.
 
-Diagnostics report the window activation, elapsed closing time, owned control visibility, unavailable/expired controls and cleanup outcomes. Source/manifest/archive checks do not establish a physical screen result; no Kodi UI/provider playback run was performed for this change. Login/runtime preservation, native playback files, component license scopes and public-channel routing are unchanged.
+The actual Neagley episode resource response returned HTTP 200 with playlist types Card, Main and HD metadata. The old one-entry guard rejected it. The new selector accepts one Main with optional startup Cards, keeps its two original provider URLs unchanged and continues to reject ambiguous/unknown playlists. DRM, native binaries, stream capability requests, authentication, region policy, launch-cover behavior and component licenses are unchanged.
+
+Validation used actual authenticated Watchlist/title/episode/resource documents and meaningful parser/write-route refusal checks. No Watchlist mutation, DRM license, media playback or Kodi UI test was performed. Required source/notices and private helper boundaries are preserved.

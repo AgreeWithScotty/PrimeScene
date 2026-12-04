@@ -615,6 +615,8 @@ class AuroraHome(xbmcgui.WindowXML):
         self.detail_jobs = Queue()
         self.detail_worker = None
         self.play_jobs, self.play_worker = Queue(), None
+        self.watchlist_worker = None
+        self._watchlist_busy = False
         self.genre_worker = None
         self.genre_jobs = Queue()
         self.preloaded_catalogs = Queue(maxsize=6)
@@ -1010,13 +1012,15 @@ class AuroraHome(xbmcgui.WindowXML):
             self.title_cache.clear()
             self.known_details.clear()
         self.clearList()
-        for worker in (self.worker, self.detail_worker, self.play_worker, self.visual_worker, self.return_worker, self.genre_worker):
+        for worker in (self.worker, self.detail_worker, self.play_worker, self.visual_worker, self.return_worker, self.genre_worker, self.watchlist_worker):
             if worker is not None and worker is not current_thread():
                 while worker.is_alive():
                     worker.join(0.1)
         self.worker = None
         self.detail_worker = None
         self.play_worker = None
+        self.watchlist_worker = None
+        self._watchlist_busy = False
         self.genre_worker = None
         self.genre_jobs = Queue()
         self.preloaded_catalogs = Queue(maxsize=6)
@@ -1594,6 +1598,7 @@ class AuroraHome(xbmcgui.WindowXML):
         return fresh
 
     def _publish(self, token, packet):
+        if not self._watchlist_packet_current(packet):return
         if getattr(self,'_catalog_refresh_generation',None)==token and not packet.get('_cache_preview'):
             self._publish_progress_refresh(token,packet,kind='watchlist' if self.path=='__prime_watchlist__' else 'catalog')
             return
@@ -1682,6 +1687,7 @@ class AuroraHome(xbmcgui.WindowXML):
             self._select_progress_return()
 
     def _publish_progress_refresh(self,token,packet,kind='progress'):
+        if not self._watchlist_packet_current(packet):return
         from .account_state import current_account
         if self.account_generation is not None and not current_account(self.g.DATA_PATH,self.account_generation):return
         started=monotonic()
@@ -3314,28 +3320,135 @@ class AuroraHome(xbmcgui.WindowXML):
                     'generation':self.generation,'result':'success'})
             else:self._exit_to_kodi('root_back_from_menu')
 
+    def _watchlist_packet_current(self,packet):
+        if self.path!='__prime_watchlist__' or self.loader is None:return True
+        revision=packet.get('_watchlist_revision')
+        if revision is None or revision==self.loader.watchlist_revision:return True
+        self.performance({'event':'watchlist_view_result_discarded','stage':'watchlist_edit',
+            'packet_revision':revision,'current_revision':self.loader.watchlist_revision,
+            'reason':'membership_changed_since_request','result':'cancelled'})
+        return False
+
+    def _watchlist_subject(self,row):
+        subject=deepcopy(row)
+        if row.get('watchlist_detail_url'):
+            subject['detail_url']=row['watchlist_detail_url']
+            subject['identity']=row.get('watchlist_identity') or row.get('identity')
+            subject['title']=(self.series_context or {}).get('title') or row.get('title')
+        elif _kind(row.get('info'))=='episode' and self.series_context:
+            from urllib.parse import unquote_plus
+            path=self.series_context.get('requested_path') or self.series_context.get('root_path') or ''
+            identifier=unquote_plus(path.rsplit('/',1)[-1])
+            entry=self.known_details.get(identifier) or {}
+            if entry.get('lazyLoadURL'):
+                subject.update(identity=identifier,detail_url=entry['lazyLoadURL'],
+                    title=self.series_context.get('title') or row.get('title'))
+        return subject
+
+    def _change_watchlist(self,row,wanted):
+        subject=self._watchlist_subject(row)
+        with self.lock:
+            if self._watchlist_busy:
+                self.g.dialog.notification('Smooth Prime','A Watchlist change is still finishing.')
+                return
+            self._watchlist_busy=True
+        report=DiagnosticLog(self.g.DATA_PATH,self.g.addon.getAddonInfo('version'),operation='watchlist_edit')
+        report({'event':'watchlist_action_requested','stage':'card_menu','desired_membership':wanted,
+            'media_kind':_kind(row.get('info')),'parent_show_selected':subject.get('identity')!=row.get('identity'),
+            'known_membership':(row.get('info') or {}).get('watchlisted'),'result':'requested'})
+
+        def edit():
+            bridge=None
+            try:
+                bridge=CatalogGateway(self.g);bridge.operation_observer=report
+                with self.lock:self._sync_detail_routes(bridge)
+                result=bridge.change_watchlist(subject,wanted,lambda:not self.stop.is_set())
+                if self.stop.is_set() or not bridge._active(lambda:True):return
+                self._apply_watchlist_change(subject,result)
+                self.g.dialog.notification('Smooth Prime','Added to Watchlist' if wanted else 'Removed from Watchlist')
+            except Exception as error:
+                report({'event':'watchlist_action_failed','stage':'card_menu_worker',
+                    'exception':exception_details(error),'result':'cancelled' if self.stop.is_set() else 'failure'})
+                if not self.stop.is_set():
+                    self.g.dialog.ok('Smooth Prime',str(error) if isinstance(error,RuntimeError) else
+                        'The Watchlist change could not be confirmed. Open Diagnostics for the report.')
+                    self.views.pop(('__prime_watchlist__',None),None)
+                    if self.loader:self.loader.invalidate_watchlist('edit_failed_or_unconfirmed')
+                    if self.path=='__prime_watchlist__':
+                        self.navigate('__prime_watchlist__',remember=False,heading='Watchlist')
+                    elif self.loader:self.loader.request('__prime_watchlist__',background=True,refresh=True)
+            finally:
+                try:
+                    if bridge is not None:bridge.close()
+                except Exception as error:
+                    report({'event':'watchlist_action_cleanup_failed','stage':'connection_cleanup',
+                        'exception':exception_details(error),'result':'failure'})
+                finally:
+                    with self.lock:self._watchlist_busy=False
+        self.watchlist_worker=Thread(target=edit,name='PrimeWatchlistEdit',daemon=True)
+        self.watchlist_worker.start()
+
+    def _apply_watchlist_change(self,subject,result):
+        from .public_catalog import detail_id
+        identities={v for v in (subject.get('identity'),result.get('selected_id'),detail_id(subject.get('detail_url') or '')) if v}
+        def matches(row):
+            return bool(identities.intersection((row.get('identity'),row.get('watchlist_identity'),
+                detail_id(row.get('detail_url') or ''))))
+        with self.lock:
+            self.views.pop(('__prime_watchlist__',None),None)
+            for row in self.rows:
+                if matches(row):row.setdefault('info',{})['watchlisted']=result['watchlisted']
+            for view in self.views.values():
+                for row in view.get('rows') or []:
+                    if matches(row):row.setdefault('info',{})['watchlisted']=result['watchlisted']
+            for saved in self.detail_cache.values():
+                packet=saved.get('packet') or {}
+                if packet.get('selected_id') in identities:
+                    saved.setdefault('info',{})['watchlisted']=result['watchlisted']
+                    packet.setdefault('info',{})['watchlisted']=result['watchlisted']
+                for row in packet.get('rows') or []:
+                    if matches(row):row.setdefault('info',{})['watchlisted']=result['watchlisted']
+            loader=self.loader
+            if loader:loader.invalidate_watchlist('confirmed_membership_change')
+            if self.path=='__prime_watchlist__' and not result['watchlisted']:
+                rows=[deepcopy(row) for row in self.rows if not matches(row)]
+                self._publish_progress_refresh(self.generation,{'rows':rows,'next':self.next_path,
+                    'watchlist_confirmed':True,'empty_confirmed':not rows,
+                    '_watchlist_revision':loader.watchlist_revision if loader else None},kind='watchlist')
+            if self.path=='__prime_watchlist__':
+                self.navigate('__prime_watchlist__',remember=False,heading='Watchlist',selection=self._selected_index())
+            elif loader:loader.request('__prime_watchlist__',background=True,refresh=True)
+        self.performance({'event':'watchlist_edit_view_updated','stage':'watchlist_edit',
+            'watchlisted':result['watchlisted'],'provider_membership_verified':True,
+            'stale_preview_invalidated':bool(loader),'result':'success'})
+
     def _card_actions(self,info_only=False):
         row=self._selected_row()
         if not row:return
         origin=self._capture_playback_origin();generation=self.generation
         title=clean(row.get('title') or 'Title information');series=_tv_container(row)
-        selected=2 if info_only else self.g.dialog.contextmenu(
-            ['Browse seasons','More information'] if series else ['Play / resume','Play from beginning','More information'])
+        choices=([('seasons','Browse seasons')] if series else
+                 [('play','Play / resume'),('start_over','Play from beginning')])+[('information','More information')]
+        known=(row.get('info') or {}).get('watchlisted')
+        if known is not True:choices.append(('watchlist_add','Add to Watchlist'))
+        if known is not False:choices.append(('watchlist_remove','Remove from Watchlist'))
+        selected=next(i for i,pair in enumerate(choices) if pair[0]=='information') if info_only else self.g.dialog.contextmenu([label for _,label in choices])
         if selected<0:
             self.performance({'event':'card_action','stage':'context_menu','result':'cancelled'});return
         if self.stop.is_set() or generation!=self.generation:
             self.performance({'event':'card_action','stage':'context_menu','reason':'view_changed','result':'cancelled'});return
-        if info_only or selected==(1 if series else 2):
+        action=choices[selected][0]
+        if action=='information':
             info=dict(row.get('info') or {});saved=self.detail_cache.get(_detail_path(self.g.pluginid,row)) or {}
             info.update(saved.get('info') or {})
             self.g.dialog.textviewer(title,_meta(dict(row,info=info))+'\n\n'+_plain(info.get('plot') or 'No description is available for this title.'))
-            action='information'
-        elif series:self._open_series(row);action='seasons'
-        elif selected==0:self._activate_row(row,origin);action='play'
-        else:
+        elif action=='seasons':self._open_series(row)
+        elif action=='play':self._activate_row(row,origin)
+        elif action=='start_over':
             self._activate_row(row,origin,resume_mode='start')
-            action='start_over'
-        self.performance({'event':'card_action','stage':'context_menu','action':action,'media_kind':_kind(row.get('info')),'result':'success'})
+        else:self._change_watchlist(row,action=='watchlist_add')
+        self.performance({'event':'card_action','stage':'context_menu','action':action,'media_kind':_kind(row.get('info')),
+            'result':'requested' if action.startswith('watchlist_') else 'success'})
 
 
 def _playing(player):

@@ -28,6 +28,8 @@ def _card_info(card):
     }
     if card.landscape_url:
         info['landscape'] = card.landscape_url
+    if type(card.watchlisted) is bool:
+        info['watchlisted'] = card.watchlisted
     info['primeincluded'] = prime_included(card.access_evidence)
     info['access_evidence'] = card.access_evidence
     if card.resume_seconds is not None:info['resume_seconds']=card.resume_seconds
@@ -106,6 +108,16 @@ class CatalogGateway:
 
     def read_tv(self,path,active):
         return self.detail(path,active)
+
+    def change_watchlist(self, row, wanted, active):
+        from .watchlist_actions import change
+        observe = self._observe(active)
+        entry = self.details.get(row.get('identity')) or {}
+        address = safe_url(row.get('detail_url') or entry.get('lazyLoadURL') or entry.get('ref'), STOREFRONT_HOSTS)
+        if not address:
+            raise PublicCatalogError('This title has no trusted Watchlist detail link. Open its season and try again.')
+        with self.session(active, observe) as client:
+            return change(client, address, wanted, lambda: self._active(active), observe)
 
     def detail(self,path,active):
         observe=self._observe(active);identifier=unquote_plus(path.rsplit('/',1)[-1])
@@ -330,6 +342,7 @@ class CatalogGateway:
                 continue
             self.details.setdefault(identity, {'title': card.title, 'lazyLoadURL': url})
             info=_card_info(card)
+            if page=='watchlist':info['watchlisted']=True
             if page in ('sports','channels'):
                 info['access_label']=('Included with Prime' if info['primeincluded'] else
                     'Add-on subscription' if page=='channels' else 'Check event access')

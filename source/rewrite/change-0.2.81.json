@@ -1,0 +1,55 @@
+{
+  "version": "0.2.81",
+  "sha256": "5a32a1daf39b3fd56c3aa89bd6526ae3cade56b14fdeeb9a55ff7e8e525be45b",
+  "bytes": 7406214,
+  "files": 193,
+  "changed_files": [
+    "plugin.video.primeinterface/README.md",
+    "plugin.video.primeinterface/addon.xml",
+    "plugin.video.primeinterface/changelog.txt",
+    "plugin.video.primeinterface/resources/lib/aurora.py",
+    "plugin.video.primeinterface/resources/lib/catalog_gateway.py",
+    "plugin.video.primeinterface/resources/lib/detail_catalog.py",
+    "plugin.video.primeinterface/resources/lib/navigation.py",
+    "plugin.video.primeinterface/resources/lib/public_catalog.py",
+    "plugin.video.primeinterface/resources/lib/tv_catalog.py",
+    "plugin.video.primeinterface/resources/lib/watchlist_actions.py",
+    "plugin.video.primeinterface/resources/lib/web_playlist.py",
+    "plugin.video.primeinterface/resources/lib/web_widevine.py"
+  ],
+  "added_files": [
+    "plugin.video.primeinterface/resources/lib/watchlist_actions.py",
+    "plugin.video.primeinterface/resources/lib/web_playlist.py"
+  ],
+  "removed_files": [],
+  "kodi_ui_outcome_observed": false,
+  "mocked_provider_or_kodi_tests": false,
+  "actual_response_regression": {
+    "result": "actual_response_regressions_passed",
+    "attempt": "708686dca7c7b01f",
+    "source_request_attempts": {
+      "watchlist_title": "9b6dccd6627a8c06",
+      "episode_feature": "143ec4fe4b09e042",
+      "resource_metadata": "8d8dc507cb47a17f"
+    },
+    "actual_playlist_sequence": [
+      "Card",
+      "Main"
+    ],
+    "old_playlist_guard_rejected": true,
+    "new_selection": "exact provider Main entry",
+    "main_urls_unchanged": 2,
+    "provider_declared_quality": "HD",
+    "eight_episode_rows_retained": true,
+    "episode_watchlist_scope": "declared containing title",
+    "actual_control_state": "Remove",
+    "foreign_or_unrelated_mutation_routes_rejected": 3,
+    "unsupported_or_ambiguous_playlists_rejected": 4,
+    "response_sha256": "ff8d4dea8c21013dfa9037becb0e3c24c26692ea787beb3c6b443f325bf8e056",
+    "watchlist_mutation_submitted": false,
+    "license_requested": false,
+    "Kodi_UI_or_playback_verified": false,
+    "provider_response_mocked": false,
+    "mechanical_refusal_checks_are_provider_proof": false
+  }
+}

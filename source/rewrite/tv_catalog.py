@@ -137,6 +137,9 @@ def parse_tv_page(data, content_type, address, pluginid, observer=None, *, decod
             elif page.get('token'):
                 token_only = True
     selected = records.get(selected_id) or {}
+    from .watchlist_actions import membership
+    memberships={membership((s.get('watchlist') or {}).get(selected_id)) for s in related}-{None}
+    watchlisted=next(iter(memberships)) if len(memberships)==1 else None
     season_number = selected.get('seasonNumber', selected.get('sequenceNumber'))
     rows = []
     for identifier in ordered:
@@ -149,6 +152,10 @@ def parse_tv_page(data, content_type, address, pluginid, observer=None, *, decod
             info['season'] = season_number
         from .watch_home import declared_aliases
         row=_episode(identifier, _text(episode.get('title') or episode.get('displayTitle')), info, pluginid)
+        # Watchlist membership belongs to this selected show/season, not to an
+        # arbitrary episode ID or a guessed detail URL.
+        row['watchlist_detail_url']=address;row['watchlist_identity']=selected_id
+        if type(watchlisted) is bool:row['info']['watchlisted']=watchlisted
         row['identity_aliases']=declared_aliases(episode,identifier)
         rows.append(row)
     for identifier, entry in records.items():
