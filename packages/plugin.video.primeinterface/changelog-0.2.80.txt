@@ -1,0 +1,4 @@
+0.2.80
+- Keep the launch image over Kodi's file directory while the Smooth Prime window activates.
+- Hide the owned cover image as soon as the interface is ready, with a 750-millisecond maximum closing bridge and no artwork wait.
+- Record native window/control handoff timings and explicit image-hide outcomes without relying on global dialog IDs.

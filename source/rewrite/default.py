@@ -74,7 +74,34 @@ def main():
     directory_released = False
     cover = None
     cover_closing = False
+    cover_hidden = False
+    cover_close_started = None
     interface_initialized = False
+
+    def hide_cover(stage):
+        nonlocal cover_hidden
+        if cover is None or cover_hidden:
+            return
+        # Address the image owned by this dialog, never whichever dialog Kodi
+        # currently considers topmost. Its closing animation may have expired.
+        try:
+            image = cover.getControl(9910)
+            image.setVisible(False)
+            cover_hidden = not image.isVisible()
+        except Exception as error:
+            report({'event': 'launch_cover_image_unavailable', 'stage': stage,
+                    'control_id': 9910, 'close_animation_limit_ms': 750,
+                    'close_elapsed_ms': (round((monotonic() - cover_close_started) * 1000)
+                                         if cover_close_started is not None else None),
+                    'reason': 'owned_control_unavailable_or_animation_finished',
+                    'exception': exception_details(error), 'result': 'unavailable'})
+        else:
+            report({'event': 'launch_cover_image_hidden', 'stage': stage,
+                    'control_id': 9910, 'native_control_hidden': cover_hidden,
+                    'current_window_id': xbmcgui.getCurrentWindowId(),
+                    'interface_initialized': interface_initialized,
+                    'rendered_frame_observed': False,
+                    'result': 'success' if cover_hidden else 'failure'})
 
     def release_directory(succeeded):
         nonlocal directory_released
@@ -90,7 +117,7 @@ def main():
                 'result': 'success' if succeeded else 'cancelled'})
 
     def launch_event(event):
-        nonlocal cover, cover_closing, interface_initialized
+        nonlocal cover, cover_closing, cover_close_started, interface_initialized
         report(event)
         if event.get('event') == 'window_prepared' and cover is not None and not cover_closing:
             # The directory must finish before activating a non-dialog window.
@@ -102,26 +129,34 @@ def main():
                     raise RuntimeError('Kodi did not finish the native directory handoff')
             if cover.cancelled:
                 raise InterruptedError('Application opening was cancelled')
-            # Close this exact dialog object. There is no close animation and
-            # no global "current dialog" ID that could identify Kodi's busy UI.
+            # A closing modal dialog no longer blocks WindowXML activation.
+            # Keep its opaque image over the native directory during that
+            # switch; interface_ready hides the owned image without a wait.
             cover.close()
             cover_closing = True
+            cover_close_started = monotonic()
             report({'event': 'launch_cover_closing', 'stage': 'plugin_window_handoff',
                     'native_busy_closed': True, 'elapsed_ms': round((monotonic() - started) * 1000),
-                    'close_method':'owned_dialog_object','close_animation_ms':0,'fade_out':False,
+                    'close_method': 'owned_dialog_object', 'close_animation_limit_ms': 750,
+                    'handoff_image_control_id': 9910, 'fade_out': False,
                     'result': 'success'})
         elif event.get('event') == 'window_on_init':
             interface_initialized = True
         elif event.get('event') == 'interface_ready':
             if cover is not None:
+                hide_cover('application_controls_ready')
                 if not cover_closing:
-                    cover.close();cover_closing=True
+                    cover.close()
+                    cover_closing = True
+                    cover_close_started = monotonic()
                 report({'event': 'launch_handoff_finished', 'stage': 'plugin_window_handoff',
                         'current_window_id': xbmcgui.getCurrentWindowId(),
-                        'close_method':'owned_dialog_object','close_animation_ms':0,
-                        'application_controls_ready':True,'artwork_wait':False,
+                        'close_method': 'owned_dialog_object', 'close_animation_limit_ms': 750,
+                        'close_to_ready_ms': round((monotonic() - cover_close_started) * 1000),
+                        'owned_image_hidden': cover_hidden,
+                        'application_controls_ready': True, 'artwork_wait': False,
                         'signed_in': event.get('signed_in'),
-                        'result':'success'})
+                        'result': 'success'})
 
     try:
         if root_request and directory_handle is None:
@@ -157,9 +192,12 @@ def main():
     finally:
         release_directory(False)
         if cover is not None:
-            cover.close()
+            hide_cover('launch_cleanup')
+            if not cover_closing:
+                cover.close()
             report({'event': 'launch_cover_closed', 'stage': 'plugin_window_handoff',
-                    'close_method':'owned_dialog_object','close_animation_ms':0,
+                    'close_method': 'owned_dialog_object', 'close_animation_limit_ms': 750,
+                    'owned_image_hidden': cover_hidden,
                     'result': 'cancelled' if cover.cancelled else 'success'})
 
 

@@ -1,0 +1,17 @@
+{
+  "version": "0.2.80",
+  "sha256": "3a23a0ce71ef52737dc9b167c62aebf5e1c447b1322048c0bc40caf48ded7e1b",
+  "bytes": 7399959,
+  "files": 191,
+  "changed_files": [
+    "plugin.video.primeinterface/README.md",
+    "plugin.video.primeinterface/addon.xml",
+    "plugin.video.primeinterface/changelog.txt",
+    "plugin.video.primeinterface/default.py",
+    "plugin.video.primeinterface/resources/skins/Default/1080i/PrimeSceneLaunch.xml"
+  ],
+  "added_files": [],
+  "removed_files": [],
+  "kodi_ui_outcome_observed": false,
+  "mocked_provider_or_kodi_tests": false
+}
