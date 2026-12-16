@@ -19,7 +19,7 @@ from .media_proxy import PlaybackProxy
 from .playback_progress import ResumePoints
 from .prime_diagnostics import DiagnosticLog,exception_details
 from .chrome_runtime import PreparationCancelled
-STARTUP_REVISION='catalog-until-av-ready-v2'
+STARTUP_REVISION='verified-av-window-handoff-v3'
 
 
 def display_state(report,stage):
@@ -69,6 +69,11 @@ class PlayerEvents(xbmc.Player):
         self.terminal='';self.on_terminal=on_terminal
         self.fullscreen_when_ready=fullscreen_when_ready;self.report=report
         self.display_continuity=display_continuity
+        self.av_ready=Event();self.av_ready_at=None;self.ownership_wait_reported=False;self.ownership_confirmed=False
+        self.callback_ownership_deferred=False
+        from .playback_presentation import FullscreenHandoff
+        self.presentation=(FullscreenHandoff(xbmcgui.getCurrentWindowId(),report)
+            if fullscreen_when_ready else None)
         self.seek_lock=Lock();self.seek_sequence=0;self.pending_seek=None
     def _seek_report(self,value,result,reason=None):
         if self.report:
@@ -108,6 +113,7 @@ class PlayerEvents(xbmc.Player):
         if result:self._seek_report(value,result,'clock_not_advancing_at_target' if result=='failure' else 'clock_advancing_at_target')
     def _finished(self,reason):
         self._cancel_seek(reason)
+        if self.presentation is not None:self.presentation.cancel(monotonic(),reason)
         self.terminal=reason;self.finished.set()
         if self.display_continuity is not None:self.display_continuity.terminal(reason)
         if self.report:
@@ -121,17 +127,40 @@ class PlayerEvents(xbmc.Player):
         try:return self.isPlaying() and self.getPlayingFile()==self.path
         except RuntimeError:return False
     def onAVStarted(self):
-        if not self.owned() or self.stop_requested.is_set():return
-        first=not self.started.is_set();self.started.set()
-        if first and self.fullscreen_when_ready:
-            try:
-                xbmc.executebuiltin('ActivateWindow(fullscreenvideo)',False)
-                if self.report:self.report({'event':'playback_fullscreen_requested','stage':'av_started',
-                    'trigger':'authorized_audio_video_ready','current_window_id':xbmcgui.getCurrentWindowId(),
-                    'result':'queued'})
-            except Exception as error:
-                if self.report:self.report({'event':'playback_fullscreen_requested','stage':'av_started',
-                    'exception':exception_details(error),'result':'failure'})
+        if self.stop_requested.is_set() or self.finished.is_set():return
+        # Keep the callback even if Kodi has not updated getPlayingFile yet.
+        # The playback loop checks exact media ownership before presenting it.
+        if not self.av_ready.is_set():self.av_ready_at=monotonic()
+        if self.owned():self.started.set()
+        else:self.callback_ownership_deferred=True
+        self.av_ready.set()
+    def update_presentation(self):
+        if not self.av_ready.is_set() or self.stop_requested.is_set() or self.finished.is_set():return
+        owned=self.owned()
+        if not owned:
+            if not self.ownership_wait_reported and self.report:
+                self.ownership_wait_reported=True
+                self.report({'event':'playback_AV_waiting_for_ownership','stage':'fullscreen_handoff',
+                    'exact_media_match':False,'callback_retained':True,'result':'pending'})
+            return
+        self.started.set()
+        if not self.ownership_confirmed:
+            self.ownership_confirmed=True
+            if self.report:self.report({'event':'playback_AV_ownership_confirmed','stage':'fullscreen_handoff',
+                'exact_media_match':True,'deferred_callback_recovered':self.callback_ownership_deferred or self.ownership_wait_reported,
+                'callback_to_confirmation_ms':round((monotonic()-self.av_ready_at)*1000),
+                'result':'success'})
+        if self.presentation is None or self.presentation.done:return
+        now=monotonic()
+        try:activate=self.presentation.update(now,True,True,xbmcgui.getCurrentWindowId(),xbmcgui.getCurrentWindowDialogId())
+        except Exception as error:
+            self.presentation.cancel(now,'window_observation_unavailable')
+            if self.report:self.report({'event':'playback_fullscreen_observation_failed','stage':'fullscreen_handoff',
+                'exception':exception_details(error),'result':'failure'})
+            return
+        if activate:
+            try:xbmc.executebuiltin('ActivateWindow(fullscreenvideo)',False)
+            except Exception as error:self.presentation.dispatch_failed(now,exception_details(error))
     def onPlayBackStopped(self):
         if self.started.is_set() or self.stop_requested.is_set():self._finished('stopped')
     def onPlayBackEnded(self):
@@ -365,6 +394,9 @@ def _play_attempt(identifier,name,material,handle,resume_mode,outcome,retry_stat
             if selected<0:terminal='cancelled';return False
             if selected==0:resume=previous['position']
         retry_state['resume']=resume
+        report({'event':'playback_resume_selected','stage':'resume_decision','requested_mode':resume_mode,
+            'saved_resume_available':bool(previous),'effective_resume_seconds':round(resume,2),
+            'playing_from_beginning':resume<=0,'result':'success'})
         origin_url=g.pluginid+'?'+urlencode({'mode':'PlayVideo','asin':identifier,'trailer':{'Feature':'0','Trailer':'1','LiveStreaming':'2'}[material]})
         proxy.prepare_manifest()
         if (api.web is not None and api.defer_output_protection and not api.web.output_protection_attempted
@@ -449,8 +481,15 @@ def _play_attempt(identifier,name,material,handle,resume_mode,outcome,retry_stat
                 terminal=player.terminal
                 if terminal=='error':raise proxy.refused or RuntimeError('Kodi rejected the selected stream before playback could continue')
                 break
+            player.update_presentation()
             if player.started.is_set():
                 if cdm_lease is not None:cdm_lease.restore('native_player_started')
+                if player.presentation is not None and not player.presentation.done:
+                    # A provider progress request or metadata RPC can block.
+                    # Acknowledge the window transition first, yielding to Kodi
+                    # between bounded retries while native playback continues.
+                    if g.monitor.waitForAbort(.05):terminal='shutdown';break
+                    continue
                 if not display_reported:
                     display_reported=True
                     display_state(report,'av_started')
@@ -573,7 +612,9 @@ def _play_attempt(identifier,name,material,handle,resume_mode,outcome,retry_stat
         if handle>=0 and player is None:xbmcplugin.setResolvedUrl(handle,False,xbmcgui.ListItem())
         return False
     finally:
-        if player is not None:player._cancel_seek(terminal)
+        if player is not None:
+            player._cancel_seek(terminal)
+            if player.presentation is not None:player.presentation.cancel(monotonic(),terminal)
         restore_card(terminal,'cleanup_entry')
         cleanup_started=monotonic()
         for resource in (prompt,proxy,api,cdm_lease,display_continuity):

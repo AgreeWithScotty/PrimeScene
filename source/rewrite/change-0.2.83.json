@@ -1,0 +1,29 @@
+{
+  "version": "0.2.83",
+  "sha256": "fde05fd6a86d31085843c71d4c79d7fd14524bb7f036a6ac36af72cd865c931f",
+  "bytes": 7415015,
+  "files": 195,
+  "changed_files": [
+    "plugin.video.primeinterface/README.md",
+    "plugin.video.primeinterface/addon.xml",
+    "plugin.video.primeinterface/changelog.txt",
+    "plugin.video.primeinterface/resources/lib/playback_engine.py",
+    "plugin.video.primeinterface/resources/lib/playback_presentation.py"
+  ],
+  "added_files": [
+    "plugin.video.primeinterface/resources/lib/playback_presentation.py"
+  ],
+  "removed_files": [],
+  "kodi_ui_outcome_observed": false,
+  "mocked_provider_or_kodi_tests": false,
+  "fullscreen_handoff_policy": {
+    "result": "handoff_decision_checks_passed",
+    "checks": 8,
+    "failures": 0,
+    "errors": 0,
+    "scope": "deterministic_window_handoff_decisions_only",
+    "provider_login_or_playback_simulated": false,
+    "native_kodi_rendering_tested": false,
+    "physical_reported_replay_failure_reproduced": false
+  }
+}
