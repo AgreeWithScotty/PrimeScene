@@ -98,13 +98,21 @@ int main(){
     for(size_t i=0;i<subsamples.size();++i){subsamples[i].clear_bytes=prime_wire::U32(subsample_data.data()+i*8);subsamples[i].cipher_bytes=prime_wire::U32(subsample_data.data()+i*8+4);}
     cdm::InputBuffer_2 input={};input.data=sample.data();input.data_size=static_cast<uint32_t>(sample.size());input.encryption_scheme=cdm::EncryptionScheme::kCenc;
     input.key_id=key.data();input.key_id_size=static_cast<uint32_t>(key.size());input.iv=iv.data();input.iv_size=static_cast<uint32_t>(iv.size());input.subsamples=subsamples.data();input.num_subsamples=static_cast<uint32_t>(subsamples.size());input.timestamp=time;
+    unsigned completed=0;
+    for(unsigned cycle=0;cycle<4;++cycle){
+    success=false;
+    if(cycle){auto reset_start=GetTickCount64();host.module->ResetDecoder(cdm::kStreamTypeVideo);Event("actual_proxy_reset_dispatch_ms",static_cast<uint32_t>(GetTickCount64()-reset_start));}
     Frame frame;status=host.module->DecryptAndDecodeFrame(input,&frame);Event("actual_proxy_first_frame_status",status);
     if(status==cdm::kNeedMoreData){cdm::InputBuffer_2 eos={};status=host.module->DecryptAndDecodeFrame(eos,&frame);Event("actual_proxy_drain_status",status);}
     if(status==cdm::kSuccess&&frame.FrameBuffer()){
       Event("actual_proxy_decoded_width",frame.Size().width);Event("actual_proxy_decoded_height",frame.Size().height);Event("actual_proxy_frame_bytes",frame.FrameBuffer()->Size());
       bool nonzero=false;for(uint32_t i=0;i<frame.FrameBuffer()->Size();++i)if(frame.FrameBuffer()->Data()[i]){nonzero=true;break;}
       Event("actual_proxy_frame_data_present",nonzero?1:0);success=frame.Size().width>=1280&&nonzero;
+      if(success)++completed;
     }
+    if(!success)break;
+    }
+    Event("actual_proxy_reset_hd_frame_cycles",completed);success=completed==4;
   }
   host.module->CloseSession(4,host.session.data(),static_cast<uint32_t>(host.session.size()));
   host.module->Destroy();host.module=nullptr;deinitialize();FreeLibrary(library);Event("actual_proxy_abi_hd_frame",success?1:0);return success?0:12;

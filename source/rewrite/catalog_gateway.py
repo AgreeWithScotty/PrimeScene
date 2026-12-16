@@ -65,8 +65,10 @@ class CatalogGateway:
         from .catalog_connections import CatalogConnections
         self.connections=CatalogConnections(lambda:current_account(self.g.DATA_PATH,self.epoch))
         self.personal_routes={}
+        self.recent_discovery={}
 
     def close(self):
+        self.recent_discovery.clear()
         self.connections.close();self.personal_routes.clear()
         self.public_pages.clear();self.continuations.clear();self.continuation_paths.clear();self.details.clear()
 
@@ -175,6 +177,7 @@ class CatalogGateway:
             if not address:raise PublicCatalogError('The service has no trusted catalog address. Open Diagnostics.')
             packet=self.public_packet('channels',active,address)
         elif path in STOREFRONT_PAGES:packet=self.public_packet(STOREFRONT_PAGES[path],active)
+        elif path.startswith('__recent__/'):packet=self.recent_packet(path.split('/',1)[1],active)
         elif path.startswith('__genre__/'):
             _,section,encoded=path.split('/',2)
             if section not in ('movies','tv'):raise PublicCatalogError('Invalid genre section')
@@ -212,11 +215,41 @@ class CatalogGateway:
                 following=next_request if isinstance(address,dict) else next_request or result.next_url
                 packet={'rows':rows,'next':self._continuation('search',following,previous+(continuation_identity(address),))}
                 observe(dict(structure,event='search_page_parsed',result='success'))
+            elif page.startswith('recent_'):packet=self.recent_packet(page[len('recent_'):],active,address,previous)
             else:packet=self.public_packet(page,active,address,previous)
         elif path.startswith('__storefront__/'):packet=self.detail(path,active)
         else:raise PublicCatalogError('Unsupported catalog route. Reopen a top category.')
         if packet is not None and self._active(active):publish(packet)
         return packet
+
+    def recent_packet(self,section,active,continuation=None,previous=()):
+        from .recent_catalog import read
+        if not self._active(active):return None
+        observe=self._observe(active)
+        try:
+            with self.session(active,observe) as client:
+                result=read(client,section,observe,self.recent_discovery,
+                            lambda:self._active(active),continuation)
+        except Exception:
+            # Failed/expired continuation state must not poison a later retry.
+            self.recent_discovery.clear()
+            raise
+        if result is None or not self._active(active):return None
+        expected=('movie',) if section=='movies' else ('tvshow','season','episode')
+        rows=[];excluded=0
+        for card in result.cards:
+            if card.mediatype not in expected or not prime_included(card.access_evidence):excluded+=1;continue
+            address=safe_url(card.detail_url,STOREFRONT_HOSTS);identifier=detail_id(address) if address else None
+            if not identifier:excluded+=1;continue
+            self.details[identifier]={'title':card.title,'lazyLoadURL':address}
+            rows.append({'title':card.title,'identity':identifier,'detail_url':address,'video':False,
+                'url':self.g.pluginid+'pv/browse/__storefront__/'+quote_plus(identifier),'info':_card_info(card)})
+        next_path=self._continuation('recent_'+section,result.next_request or result.next_url,
+            previous+((continuation_identity(continuation),) if continuation else ()))
+        observe({'event':'recent_cards_ready','stage':'recent_publish','section':section,
+            'cards':len(rows),'excluded':excluded,'has_next':bool(next_path),'result':'success'})
+        return {'rows':rows,'next':next_path,'catalog_policy':'prime_only','source':'amazon_recent_collection',
+            'empty_confirmed':result.empty_confirmed,'notice':''}
 
     def services(self,active,publish=None):
         from .service_catalog import discover

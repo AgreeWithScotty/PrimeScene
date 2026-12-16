@@ -1,0 +1,6 @@
+0.2.82
+- Correct the HD adapter's audio stream type and order sample payload/metadata together with decoder resets.
+- Cancel outdated video waits during seeks, discard pre-reset frames and record reset-to-first-frame timings.
+- Add Recently Added cards under Movies and TV using Amazon's Prime shelves, original order and declared pagination.
+- Share recent-page discovery and connection state, preserve regional links and show original-quality artwork from the focused collection.
+- Record seek attempts, speed changes and clock progress separately from actual decoded-frame evidence.
