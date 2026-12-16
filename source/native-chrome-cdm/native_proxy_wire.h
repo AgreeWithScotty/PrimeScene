@@ -69,7 +69,9 @@ inline Bytes Buffer(uint32_t method,uint64_t id,const cdm::InputBuffer_2& input)
   bool decode=method==kDecryptorDecodeVideo;
   auto b=Header(method,1,id,decode?56:64);Put32(b,32,decode?24:32);
   size_t union_at=decode?40:48;
-  if(!decode)Put32(b,40,1);Put32(b,union_at,16);
+  // This adapter decodes video through DecodeVideo; its Decrypt path carries
+  // audio. Keep audio separate from video reset/cancellation in Mojo.
+  if(!decode)Put32(b,40,static_cast<uint32_t>(cdm::kStreamTypeAudio));Put32(b,union_at,16);
   if(!input.data){size_t eos=Add(b,24);Ptr(b,union_at+8,eos);return b;}
   Put32(b,union_at+4,1);size_t body=Add(b,48);Ptr(b,union_at+8,body);
   size_t time=Add(b,16);Put64(b,time+8,input.timestamp);Ptr(b,body+8,time);

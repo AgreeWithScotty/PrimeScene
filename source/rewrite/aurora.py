@@ -2255,6 +2255,8 @@ class AuroraHome(xbmcgui.WindowXML):
             info=row.get('info') or {};fresh.update(self._note_artwork(info))
             urls.append(_fit_art(_rail_art(info),_CARD_ART))
             if index<2:urls.append(_hero_art(info))
+        if path.startswith('__recent__/') and rows:
+            self._recent_tile_backdrop(path,rows[0].get('info') or {})
         if fresh:
             from .account_state import persist_if_current
             def track():
@@ -2395,7 +2397,7 @@ class AuroraHome(xbmcgui.WindowXML):
             if self.genre_owner in (301,302) and self.loader is not None:
                 section='movies' if self.genre_owner==301 else 'tv'
                 focused=self.loader.focus_path or ''
-                preload=focused if focused.startswith('__genre__/'+section+'/') else '__prime_'+section+'__'
+                preload=focused if focused.startswith(('__genre__/'+section+'/','__recent__/'+section)) else '__prime_'+section+'__'
                 packet=self.loader.peek(preload) or {}
                 candidates=list(enumerate((packet.get('rows') or [])[:3]))
                 for _,row in candidates:
@@ -2681,6 +2683,12 @@ class AuroraHome(xbmcgui.WindowXML):
         info = cached.get('info') or {}
         if not info and not cached.get('packet'):
             return
+        if self.genre_owner in (301,302) and self.loader is not None:
+            focused=self.loader.focus_path or ''
+            if focused.startswith('__recent__/'):
+                leading=((self.loader.peek(focused) or {}).get('rows') or [])[:1]
+                if leading and _detail_path(self.g.pluginid,leading[0])==path:
+                    self._recent_tile_backdrop(focused,info)
         self._painted_details.add((self.generation, path))
         with self.lock:
             matches = [(index, dict(row)) for index, row in enumerate(self.rows)
@@ -3075,6 +3083,14 @@ class AuroraHome(xbmcgui.WindowXML):
         try:persist_if_current(self.g.DATA_PATH,self.account_generation,write)
         except OSError as error:self.performance({'event':'tile_artwork_tracking_failed','stage':'tile_artwork','exception':exception_details(error),'result':'failure'})
 
+    def _recent_tile_backdrop(self,path,info):
+        # Use the actual leading recent title's original backdrop. The focused
+        # catalog preload already fetched its metadata; no extra discovery call.
+        original=source_image(info.get('fanart') or '')
+        if not original or self.genre_image_cache is None:return
+        self._tile_art[path]=original;self._track_tile_art(original)
+        self.genre_image_cache.warm([original],priority=True)
+
     def _refresh_tile_art(self):
         loader=self.loader
         if loader is None or not loader.current():return
@@ -3133,7 +3149,8 @@ class AuroraHome(xbmcgui.WindowXML):
                 if gallery is None or cache is None or item is None:continue
                 section='movies' if owner==301 else 'tv'
                 address=row.get('address') or row['path']
-                artwork=gallery.image(section,address) if address else ''
+                artwork=(self._tile_art.get(path,'') if path.startswith('__recent__/') else
+                    gallery.image(section,address) if address else '')
                 if not artwork:continue
                 original=source_image(artwork);local=cache.local(original)
                 if local==original:continue
@@ -3299,7 +3316,7 @@ class AuroraHome(xbmcgui.WindowXML):
             path, query, heading, nav, selected, series = self.history.pop()
             self.nav = nav
             self.navigate(path, remember=False, query=query, heading=heading, selection=selected, series=series)
-        elif self.genre_owner is None and self.nav in ('movies','tv') and (self.path in ('__prime_movies__','__prime_tv__') or self.path.startswith(('__genre__/','__purchases__/'))):
+        elif self.genre_owner is None and self.nav in ('movies','tv') and (self.path in ('__prime_movies__','__prime_tv__') or self.path.startswith(('__genre__/','__purchases__/','__recent__/'))):
             self._show_genres(301 if self.nav=='movies' else 302,focus_grid=True)
             self.performance({'event':'back_to_genre_grid','stage':'back_navigation','section':self.nav,'result':'success'})
         elif self.path=='search' and self.query is not None:

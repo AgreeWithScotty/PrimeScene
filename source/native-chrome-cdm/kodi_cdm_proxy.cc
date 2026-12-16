@@ -77,6 +77,8 @@ class Proxy final:public cdm::ContentDecryptionModule_10 {
   std::map<uint64_t,Bytes> replies;
   std::atomic<uint64_t> next_id{100};
   std::atomic<uint64_t> key_callbacks{0};
+  std::atomic<uint64_t> video_epoch{0},cancelled_video_through{0};
+  uint64_t video_reset_started=0;
   std::atomic<bool> closed{false},destroyed{false};
   bool ready=false;
   uint64_t rendered=0,decrypted=0;
@@ -85,8 +87,18 @@ class Proxy final:public cdm::ContentDecryptionModule_10 {
   ~Proxy() override {Shutdown();}
   bool Send(uint32_t op,const Bytes& data,uint32_t correlation=0){
     if(closed||destroyed||!input)return false;
-    std::lock_guard<std::mutex> guard(write_mutex);uint32_t header[3]={op,correlation,static_cast<uint32_t>(data.size())};
+    std::lock_guard<std::mutex> guard(write_mutex);return SendLocked(op,data,correlation);
+  }
+  bool SendLocked(uint32_t op,const Bytes& data,uint32_t correlation=0){
+    if(closed||destroyed||!input)return false;
+    uint32_t header[3]={op,correlation,static_cast<uint32_t>(data.size())};
     bool ok=WriteAll(input,header,sizeof(header))&&WriteAll(input,data.data(),data.size());if(!ok)Log("private_pipe_write_failed",GetLastError());return ok;
+  }
+  bool SendSample(uint32_t pipe,const Bytes& data,const Bytes& command,uint64_t epoch=0,bool video=false){
+    // A seek/reset must not split a sample's data-pipe write and metadata.
+    std::lock_guard<std::mutex> guard(write_mutex);
+    if(video&&video_epoch.load()!=epoch)return false;
+    return (data.empty()||SendLocked(pipe,data))&&SendLocked(11,command);
   }
   bool Start(){
     if(!ChromeFixture()){Log("chrome_abi_fixture_mismatch");return false;}
@@ -172,7 +184,7 @@ class Proxy final:public cdm::ContentDecryptionModule_10 {
         }else if(line.find("\"private_cdm_ready\"")!=std::string::npos){std::lock_guard<std::mutex> lock(state_mutex);ready=true;changed.notify_all();}
         else if(line.find("\"private_cdm_raw\"")!=std::string::npos){auto message=Base64(line,"private_cdm_raw");if(!destroyed)CdmMessage(message);}
         else if(line.find("\"private_decryptor_raw\"")!=std::string::npos){auto message=Base64(line,"private_decryptor_raw");if(message.size()>=32){std::lock_guard<std::mutex> lock(state_mutex);replies[prime_wire::U64(message.data()+24)]=std::move(message);changed.notify_all();}}
-        else if(line.find("\"private_video_frame\"")!=std::string::npos){Reply(Base64(line,"private_video_frame"));}
+        else if(line.find("\"private_video_frame\"")!=std::string::npos){Reply(Base64(line,"private_video_frame"),true);}
         else if(line.find("\"private_decrypted_buffer\"")!=std::string::npos){Reply(Base64(line,"private_decrypted_buffer"));}
         else if(line.find("\"private_")==std::string::npos){
           size_t stage=line.find("\"stage\":\"");
@@ -188,10 +200,16 @@ class Proxy final:public cdm::ContentDecryptionModule_10 {
     Log("native_output_close_elapsed",static_cast<uint32_t>(GetTickCount64()-closing));
     closed=true;changed.notify_all();Log("native_helper_pipe_closed");
   }
-  void Reply(Bytes message){if(message.size()<8)return;std::lock_guard<std::mutex> lock(state_mutex);replies[prime_wire::U64(message.data())]=std::move(message);changed.notify_all();}
-  Bytes Wait(uint64_t id,const char* timing_stage){
+  void Reply(Bytes message,bool video=false){
+    if(message.size()<8)return;std::lock_guard<std::mutex> lock(state_mutex);
+    auto id=prime_wire::U64(message.data());
+    if(video&&id<=cancelled_video_through.load()){Log("native_seek_stale_frame_discarded");return;}
+    replies[id]=std::move(message);changed.notify_all();
+  }
+  Bytes Wait(uint64_t id,const char* timing_stage,uint64_t epoch=0,bool video=false){
     auto started=GetTickCount64();std::unique_lock<std::mutex> lock(state_mutex);
-    changed.wait_for(lock,std::chrono::seconds(12),[&]{return replies.contains(id)||closed.load()||destroyed.load();});
+    changed.wait_for(lock,std::chrono::seconds(12),[&]{return replies.contains(id)||closed.load()||destroyed.load()||(video&&video_epoch.load()!=epoch);});
+    if(video&&video_epoch.load()!=epoch){replies.erase(id);Log("native_seek_frame_wait_cancelled",static_cast<uint32_t>(GetTickCount64()-started));return {};}
     auto found=replies.find(id);auto elapsed=static_cast<uint32_t>(GetTickCount64()-started);
     if(elapsed>=250||found==replies.end())Log(timing_stage,elapsed);
     if(found==replies.end()){Log(destroyed?"native_operation_cancelled":"native_operation_timeout",static_cast<uint32_t>(id));return {};}
@@ -241,7 +259,7 @@ class Proxy final:public cdm::ContentDecryptionModule_10 {
   void TimerExpired(void*) override {}
   cdm::Status Decrypt(const cdm::InputBuffer_2& input_buffer,cdm::DecryptedBlock* block) override {
     uint64_t id=next_id++;Bytes data;if(input_buffer.data_size)data.assign(input_buffer.data,input_buffer.data+input_buffer.data_size);
-    if(!Send(13,data)||!Send(11,prime_wire::Buffer(kDecryptorDecrypt,id,input_buffer)))return cdm::kDecryptError;
+    if(!SendSample(13,data,prime_wire::Buffer(kDecryptorDecrypt,id,input_buffer)))return cdm::kDecryptError;
     auto result=Wait(id,"native_audio_wait_elapsed");if(result.size()<24)return cdm::kDecryptError;auto status=Status(prime_wire::U32(result.data()+8),false);if(status!=cdm::kSuccess)return status;
     uint32_t size=prime_wire::U32(result.data()+20);if(size>result.size()-24)return cdm::kDecryptError;
     cdm::Buffer* buffer=host->Allocate(size);if(!buffer)return cdm::kDecryptError;std::memcpy(buffer->Data(),result.data()+24,size);buffer->SetSize(size);block->SetDecryptedBuffer(buffer);block->SetTimestamp(static_cast<int64_t>(prime_wire::U64(result.data()+12)));
@@ -256,18 +274,38 @@ class Proxy final:public cdm::ContentDecryptionModule_10 {
     bool success=body!=UINT32_MAX&&response.size()-body>=16&&response[body+8];Log("actual_native_video_decoder_initialize",success?config.coded_size.width:0);return success?cdm::kSuccess:cdm::kInitializationError;
   }
   void DeinitializeDecoder(cdm::StreamType stream) override {uint64_t id=next_id++;auto b=prime_wire::Header(kDecryptorDeinitialize,0,id,48);prime_wire::Put32(b,32,16);prime_wire::Put32(b,40,stream);Send(11,b);}
-  void ResetDecoder(cdm::StreamType stream) override {uint64_t id=next_id++;auto b=prime_wire::Header(kDecryptorReset,0,id,48);prime_wire::Put32(b,32,16);prime_wire::Put32(b,40,stream);Send(11,b);}
+  void ResetDecoder(cdm::StreamType stream) override {
+    auto started=GetTickCount64();bool sent=false;
+    {
+      std::lock_guard<std::mutex> write_guard(write_mutex);
+      if(stream==cdm::kStreamTypeVideo){
+        std::lock_guard<std::mutex> state_guard(state_mutex);
+        video_epoch.fetch_add(1);cancelled_video_through=next_id.load()-1;video_reset_started=started;
+        // Do not clear the reply map: unrelated audio/license waiters still
+        // own their replies. Each cancelled video waiter erases only its ID.
+        Log("native_seek_reset_generation",static_cast<uint32_t>(video_epoch.load()));
+      }
+      uint64_t id=next_id++;auto b=prime_wire::Header(kDecryptorReset,0,id,48);
+      prime_wire::Put32(b,32,16);prime_wire::Put32(b,40,stream);sent=SendLocked(11,b);
+    }
+    changed.notify_all();Log(sent?"native_decoder_reset_dispatched":"native_decoder_reset_failed",static_cast<uint32_t>(GetTickCount64()-started));
+  }
   cdm::Status DecryptAndDecodeFrame(const cdm::InputBuffer_2& input_buffer,cdm::VideoFrame* frame) override {
-    uint64_t id=next_id++;Bytes data;if(input_buffer.data_size)data.assign(input_buffer.data,input_buffer.data+input_buffer.data_size);
-    if((!data.empty()&&!Send(12,data))||!Send(11,prime_wire::Buffer(kDecryptorDecodeVideo,id,input_buffer)))return cdm::kDecodeError;
-    auto result=Wait(id,"native_frame_wait_elapsed");if(result.size()<60)return cdm::kDecodeError;auto status=Status(prime_wire::U32(result.data()+8),true);if(status!=cdm::kSuccess)return status;
+    uint64_t epoch=video_epoch.load(),id=next_id++;Bytes data;if(input_buffer.data_size)data.assign(input_buffer.data,input_buffer.data+input_buffer.data_size);
+    if(!SendSample(12,data,prime_wire::Buffer(kDecryptorDecodeVideo,id,input_buffer),epoch,true))return video_epoch.load()!=epoch?cdm::kNeedMoreData:cdm::kDecodeError;
+    auto result=Wait(id,"native_frame_wait_elapsed",epoch,true);
+    std::lock_guard<std::mutex> frame_guard(state_mutex);
+    if(video_epoch.load()!=epoch)return cdm::kNeedMoreData;
+    if(result.size()<60)return cdm::kDecodeError;auto status=Status(prime_wire::U32(result.data()+8),true);if(status!=cdm::kSuccess)return status;
     uint32_t size=prime_wire::U32(result.data()+12),width=prime_wire::U32(result.data()+16),height=prime_wire::U32(result.data()+20),format=prime_wire::U32(result.data()+24);
     if(!size||size>16*1024*1024||!width||!height)return cdm::kDecodeError;
     cdm::VideoFormat native_format=format==1?cdm::kI420:format==2?cdm::kYv12:cdm::kUnknownVideoFormat;
     if(native_format==cdm::kUnknownVideoFormat)return cdm::kDecodeError;
     cdm::Buffer* buffer=host->Allocate(size);if(!buffer)return cdm::kDecodeError;std::memcpy(buffer->Data(),pixels,size);buffer->SetSize(size);frame->SetFrameBuffer(buffer);frame->SetFormat(native_format);frame->SetSize({static_cast<int32_t>(width),static_cast<int32_t>(height)});
     for(unsigned i=0;i<3;++i){frame->SetPlaneOffset(static_cast<cdm::VideoPlane>(i),prime_wire::U32(result.data()+28+i*4));frame->SetStride(static_cast<cdm::VideoPlane>(i),prime_wire::U32(result.data()+40+i*4));}
-    frame->SetTimestamp(static_cast<int64_t>(prime_wire::U64(result.data()+52)));if(++rendered%120==1)Log("actual_native_video_frame",width);return cdm::kSuccess;
+    frame->SetTimestamp(static_cast<int64_t>(prime_wire::U64(result.data()+52)));
+    if(video_reset_started){Log("native_seek_first_frame_elapsed",static_cast<uint32_t>(GetTickCount64()-video_reset_started));video_reset_started=0;}
+    if(++rendered%120==1)Log("actual_native_video_frame",width);return cdm::kSuccess;
   }
   cdm::Status DecryptAndDecodeSamples(const cdm::InputBuffer_2&,cdm::AudioFrames*) override {return cdm::kDecodeError;}
   void OnPlatformChallengeResponse(const cdm::PlatformChallengeResponse&) override {}

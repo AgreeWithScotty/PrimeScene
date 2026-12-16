@@ -14,7 +14,7 @@ from .prime_diagnostics import DiagnosticLog, exception_details
 from .public_catalog import STOREFRONT_HOSTS, safe_url
 
 ROOTS = ('__watching__', '__prime_movies__', '__prime_tv__', '__prime_sports__', '__service_directory__',
-    '__prime_purchases__','__prime_watchlist__','__purchases__/movies','__purchases__/tv')
+    '__prime_purchases__','__prime_watchlist__','__purchases__/movies','__purchases__/tv','__recent__/movies','__recent__/tv')
 PERSONAL_ROOTS=('__watching__','__prime_watchlist__','__prime_purchases__','__purchases__/movies','__purchases__/tv')
 FRESH_ROOTS=('__watching__','__prime_watchlist__')
 FRESH_SECONDS = 15 * 60
@@ -33,7 +33,9 @@ class StorefrontLoader:
         self.preview = ThreadPoolExecutor(max_workers=2, thread_name_prefix='PrimeGenrePreview')
         self.personal = ThreadPoolExecutor(max_workers=2,thread_name_prefix='PrimePersonal')
         self.ready = ready
-        self.readers = {root: (CatalogGateway(g), Lock()) for root in ROOTS}
+        self.readers = {}
+        for root in ROOTS:
+            self.readers[root]=(self.readers['__recent__/movies'] if root=='__recent__/tv' else (CatalogGateway(g),Lock()))
         self.routes = {root: root for root in ROOTS}
         self.cache, self.futures = {}, {}
         self.progress_preview=None;self.progress_revision=0
@@ -214,7 +216,7 @@ class StorefrontLoader:
                     or saved.get('root') != root or not 0 <= time() - saved['saved'] < MAX_AGE):
                 return
             packet = saved['packet']
-            policy = ('prime_only' if root in ('__prime_movies__', '__prime_tv__') or root.startswith('__genre__/') else
+            policy = ('prime_only' if root in ('__prime_movies__', '__prime_tv__') or root.startswith(('__genre__/','__recent__/')) else
                       'account_library' if root == '__prime_purchases__' or root.startswith('__purchases__/') else 'watch_progress' if root == '__watching__' else
                       'services' if root=='__service_directory__' else 'watchlist' if root=='__prime_watchlist__' else 'sports')
             if packet.get('catalog_policy') != policy:
@@ -340,7 +342,9 @@ class StorefrontLoader:
                             'load_elapsed_ms':round((monotonic()-started)*1000),'result':'published'})
                 reader_started=monotonic()
                 with reader_lock:
-                    if refresh:bridge.public_pages.clear()
+                    if refresh:
+                        bridge.public_pages.clear()
+                        bridge.recent_discovery.clear()
                     observe=DiagnosticLog(self.g.DATA_PATH,self.g.addon.getAddonInfo('version'),
                         active=self.current,operation='watchlist' if root=='__prime_watchlist__' else 'in_progress' if fresh else 'catalog_preload' if background else 'catalog')
                     observe({'event':'catalog_reader_started','stage':'reader',
