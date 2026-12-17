@@ -106,6 +106,9 @@ class ImageCache:
             state='image_download_pending' if url in self.pending else 'image_download_failed' if url in self.failed else 'image_not_queued'
             return dict(self.failure_details.get(url) or {},state=state)
 
+    def failure_status(self,url):
+        with self.lock:return (self.failure_details.get(source_image(url)) or {}).get('status')
+
     def warm(self, urls,priority=False):
         urls=list(dict.fromkeys(source_image(url) for url in urls if url))
         signature=tuple(urls)
@@ -114,7 +117,7 @@ class ImageCache:
             with self.lock:
                 self.priority_signature=signature
                 for address,future in list(self.futures.items()):
-                    if future.cancel():
+                    if address not in signature and future.cancel():
                         self.pending.discard(address);self.futures.pop(address,None);cancelled+=1
             self.report({'event':'visible_artwork_prioritized','stage':'artwork_queue',
                 'visible_requests':len(urls),'obsolete_queued_requests_cancelled':cancelled,'result':'success'})
@@ -132,15 +135,17 @@ class ImageCache:
                         or len(self.pending) >= 18):
                     continue
                 self.pending.add(url)
-                self.futures[url]=self.pool.submit(self._download, url, path)
+                self.futures[url]=self.pool.submit(self._download, url, path,monotonic())
 
-    def _download(self, url, path):
+    def _download(self, url, path,queued=None):
         url=source_image(url);path=self.path(url)
         started, status = monotonic(), None
         response_type=None;server_request_id=None
         request_id=token_hex(8);final=url
+        with self.lock:visible=url in (self.priority_signature or ())
         self.report(dict(source_facts(url),event='artwork_ahead_started',request_id=request_id,stage='image_download',
-            address=route(url),method='GET',result='started'))
+            address=route(url),method='GET',queue_wait_ms=round((started-queued)*1000) if queued is not None else 0,
+            request_lane='visible' if visible else 'background',result='started'))
         try:
             if path is None:raise ValueError('Artwork requires the native image loader')
             if self.stop.is_set() or not current_account(self.g.DATA_PATH, self.epoch):
@@ -180,7 +185,9 @@ class ImageCache:
                 temporary.replace(path)
             stored = persist_if_current(self.g.DATA_PATH, self.epoch, write)
             if stored:
-                with self.lock:self.metadata[url]=dimensions
+                with self.lock:
+                    self.metadata[url]=dimensions
+                    self.failed.pop(url,None);self.failure_details.pop(url,None)
             self.report({'event': 'artwork_ahead_completed', 'request_id':request_id,'status': status, 'bytes': len(content),
                          'artwork_policy':ARTWORK_POLICY,'resolution_policy':source_facts(final)['resolution_policy'],
                          'artificial_width_cap':False,'recompressed':False,

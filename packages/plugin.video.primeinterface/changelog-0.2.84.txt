@@ -1,0 +1,6 @@
+0.2.84
+- Prioritize the visible genre window and active Movies/TV section for metadata and original artwork, including after scrolling or switching sections.
+- Stop background Recently Added artwork from cancelling visible genre downloads; preserve shared visible work during reprioritization.
+- Reuse restored genre metadata without repeating page discovery, resolve only missing sections, and reuse one persistent connection pool for genre/title reads.
+- Seed only the candidate data needed for missing extra tiles and refresh definite failed artwork URLs without discarding healthy cached images.
+- Record visible/background priority, queue waiting, metadata reuse and image refresh outcomes while retaining original-quality artwork.
