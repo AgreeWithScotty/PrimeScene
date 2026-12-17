@@ -33,22 +33,12 @@
           <default>false</default>
           <control type="toggle" />
         </setting>
-        <setting id="enable_uhd" type="boolean" label="32106">
-          <level>0</level>
-          <default>false</default>
-          <control type="toggle" />
-        </setting>
         <setting id="enable_hdr10" type="boolean" label="32107">
           <level>0</level>
           <default>false</default>
           <control type="toggle" />
         </setting>
         <setting id="enable_dovi" type="boolean" label="32108">
-          <level>0</level>
-          <default>false</default>
-          <control type="toggle" />
-        </setting>
-        <setting id="l3_request_hd" type="boolean" label="32109">
           <level>0</level>
           <default>false</default>
           <control type="toggle" />
@@ -101,6 +91,13 @@
     </category>
     <category id="diagnostics" label="32120">
       <group id="1">
+        <setting id="capture_playback_stop" type="action" label="32123">
+          <level>0</level>
+          <data>RunScript(plugin.video.primeinterface,plugin://plugin.video.primeinterface/?mode=StopCapture)</data>
+          <control type="button" format="action">
+            <close>true</close>
+          </control>
+        </setting>
         <setting id="view_diagnostics" type="action" label="32121">
           <level>0</level>
           <data>RunScript(plugin.video.primeinterface,plugin://plugin.video.primeinterface/?mode=Diagnostics)</data>

@@ -14,6 +14,18 @@ def progress(values):
 
 def duration_seconds(values):
     raw=values.get('duration') or values.get('runtime')
+    explicit=_duration(raw)
+    if explicit:return explicit
+    position=_seconds(values.get('resume_seconds'));percent=_seconds(values.get('percentplayed'))
+    if (position is not None and position>0 and percent is not None and 0<percent<100
+            and values.get('progress_schema')!='small_percentage_requires_duration'):
+        # Same provider card supplies both values. This is an estimate, and the
+        # remaining-time label marks it as such until exact detail is available.
+        return position*100/percent
+    return 0.
+
+
+def _duration(raw):
     value=_seconds(raw)
     if value is not None and value>0:return value
     if not isinstance(raw,str):return 0.
@@ -50,22 +62,51 @@ def _clock(seconds):
 
 
 def progress_label(values):
+    if viewing_label(values)=='Watched':return 'Watched'
     position=position_seconds(values);total=duration_seconds(values)
-    if position is None or position<=0:return ''
+    if position is None or position<0:return ''
+    if position==0 and values.get('watch_state')!='unwatched':return ''
     raw=_seconds(values.get('resume_seconds'))
-    estimated=raw in (None,0) or total and raw>total
+    estimated=raw is None or total and raw>total or values.get('progress_estimated',False)
     played=('~' if estimated else '')+_clock(position)+' played'
     if not total:return played
-    minutes=max(0,ceil((total-position)/60));hours,minutes=divmod(minutes,60)
-    left=('%dh %dm'%(hours,minutes) if hours else '%dm'%minutes)+' left'
+    inferred_total=not _duration(values.get('duration') or values.get('runtime'))
+    left=('~' if inferred_total or values.get('progress_estimated') else '')+_clock(total-position)+' left'
     return played+'  ·  '+left
+
+
+def needs_progress(values):
+    if viewing_label(values)=='Watched':return False
+    return position_seconds(values) is None or not duration_seconds(values)
+
+
+def enrich_progress(values,rows):
+    """Join only the card's declared playback identity to its own detail row."""
+    result=dict(values);identity=values.get('progress_identity')
+    matches=[row for row in rows or [] if identity and identity in
+        ([row.get('identity')]+list(row.get('identity_aliases') or []))]
+    if len(matches)!=1:return result,{'matched_subjects':len(matches),'result':'unavailable'}
+    candidate=matches[0].get('info') or {};before=needs_progress(values)
+    from .watch_home import PROGRESS_FIELDS
+    position=_seconds(values.get('resume_seconds'));other=_seconds(candidate.get('resume_seconds'))
+    if position is None or position==0 and not values.get('watch_state'):
+        for key in PROGRESS_FIELDS+('duration',):
+            if key in candidate:result[key]=candidate[key]
+    elif (not _duration(values.get('duration') or values.get('runtime')) and other is not None
+            and abs(position-other)<.01 and _duration(candidate.get('duration'))):
+        result['duration']=candidate['duration']
+    return result,{'matched_subjects':1,'timing_needed_before':before,
+        'result':'success' if not needs_progress(result) else 'partial',
+        'source':'provider_declared_playback_identity'}
 
 def viewing_label(values):
     pct=progress(values)
     try:watched=float(values.get('playcount') or 0)>0
     except (TypeError,ValueError):watched=False
     if watched:return 'Watched'
-    if not 0<pct<100:return ''
+    if values.get('watch_state')=='unwatched' and pct==0:return 'Unwatched'
+    if pct>=100:return 'Watched'
+    if not 0<pct<100:return 'In Progress' if values.get('watch_state')=='in_progress' else ''
     seconds=duration_seconds(values)
     if seconds:return '%d min remaining'%max(1,ceil(seconds*(100-pct)/6000))
     return '%d%% watched'%int(pct)

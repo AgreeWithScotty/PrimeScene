@@ -61,18 +61,47 @@ def main():
     import xbmcvfs
     from time import monotonic
     from resources.lib.prime_diagnostics import DiagnosticLog, exception_details, route
+    from resources.lib.profile_bootstrap import prepare_profile
+    profile_result = prepare_profile()
     addon = xbmcaddon.Addon(ID)
     report = DiagnosticLog(xbmcvfs.translatePath(addon.getAddonInfo('profile')),
                            addon.getAddonInfo('version'), operation='launch')
     report({'event': 'launch_started', 'launch_kind': kind, 'address': route(uri),
             'resolver_handle': int(sys.argv[1]), 'current_window_id': xbmcgui.getCurrentWindowId(),
             'native_directory_handle': directory_handle,
-            'kodi': xbmc.getInfoLabel('System.BuildVersion')})
+            'kodi': xbmc.getInfoLabel('System.BuildVersion'),
+            'profile_preparation': profile_result})
     directory_released = False
     cover = None
-    cover_id = None
     cover_closing = False
+    cover_hidden = False
+    cover_close_started = None
     interface_initialized = False
+
+    def hide_cover(stage):
+        nonlocal cover_hidden
+        if cover is None or cover_hidden:
+            return
+        # Address the image owned by this dialog, never whichever dialog Kodi
+        # currently considers topmost. Its closing animation may have expired.
+        try:
+            image = cover.getControl(9910)
+            image.setVisible(False)
+            cover_hidden = not image.isVisible()
+        except Exception as error:
+            report({'event': 'launch_cover_image_unavailable', 'stage': stage,
+                    'control_id': 9910, 'close_animation_limit_ms': 750,
+                    'close_elapsed_ms': (round((monotonic() - cover_close_started) * 1000)
+                                         if cover_close_started is not None else None),
+                    'reason': 'owned_control_unavailable_or_animation_finished',
+                    'exception': exception_details(error), 'result': 'unavailable'})
+        else:
+            report({'event': 'launch_cover_image_hidden', 'stage': stage,
+                    'control_id': 9910, 'native_control_hidden': cover_hidden,
+                    'current_window_id': xbmcgui.getCurrentWindowId(),
+                    'interface_initialized': interface_initialized,
+                    'rendered_frame_observed': False,
+                    'result': 'success' if cover_hidden else 'failure'})
 
     def release_directory(succeeded):
         nonlocal directory_released
@@ -88,7 +117,7 @@ def main():
                 'result': 'success' if succeeded else 'cancelled'})
 
     def launch_event(event):
-        nonlocal cover, cover_closing, interface_initialized
+        nonlocal cover, cover_closing, cover_close_started, interface_initialized
         report(event)
         if event.get('event') == 'window_prepared' and cover is not None and not cover_closing:
             # The directory must finish before activating a non-dialog window.
@@ -100,28 +129,34 @@ def main():
                     raise RuntimeError('Kodi did not finish the native directory handoff')
             if cover.cancelled:
                 raise InterruptedError('Application opening was cancelled')
+            # A closing modal dialog no longer blocks WindowXML activation.
+            # Keep its opaque image over the native directory during that
+            # switch; interface_ready hides the owned image without a wait.
             cover.close()
             cover_closing = True
+            cover_close_started = monotonic()
             report({'event': 'launch_cover_closing', 'stage': 'plugin_window_handoff',
                     'native_busy_closed': True, 'elapsed_ms': round((monotonic() - started) * 1000),
-                    'opaque_handoff_max_ms': 60000, 'fade_out': False,
+                    'close_method': 'owned_dialog_object', 'close_animation_limit_ms': 750,
+                    'handoff_image_control_id': 9910, 'fade_out': False,
                     'result': 'success'})
         elif event.get('event') == 'window_on_init':
             interface_initialized = True
         elif event.get('event') == 'interface_ready':
             if cover is not None:
-                # Keep the closing cover fully opaque until the application's
-                # own splash and controls are ready underneath it.
-                xbmc.executebuiltin('Dialog.Close(%d,true)' % cover_id, True)
-                closed = not xbmc.getCondVisibility('Window.IsVisible(%d)' % cover_id)
-                report({'event': 'launch_cover_closed', 'stage': 'plugin_window_handoff',
+                hide_cover('application_controls_ready')
+                if not cover_closing:
+                    cover.close()
+                    cover_closing = True
+                    cover_close_started = monotonic()
+                report({'event': 'launch_handoff_finished', 'stage': 'plugin_window_handoff',
                         'current_window_id': xbmcgui.getCurrentWindowId(),
-                        'cover_closed': closed, 'application_controls_ready': True,
+                        'close_method': 'owned_dialog_object', 'close_animation_limit_ms': 750,
+                        'close_to_ready_ms': round((monotonic() - cover_close_started) * 1000),
+                        'owned_image_hidden': cover_hidden,
+                        'application_controls_ready': True, 'artwork_wait': False,
                         'signed_in': event.get('signed_in'),
-                        'result': 'success' if closed else 'failure'})
-                if not closed:
-                    raise RuntimeError('The application launch overlay did not close')
-                cover = None
+                        'result': 'success'})
 
     try:
         if root_request and directory_handle is None:
@@ -133,12 +168,9 @@ def main():
             return
         if root_request:
             cover = launch_cover(xbmcgui, addon.getAddonInfo('path'))
-            cover_id = xbmcgui.getCurrentWindowDialogId()
             report({'event': 'launch_cover_opened', 'stage': 'plugin_window_handoff',
                     'dialog_id': xbmcgui.getCurrentWindowDialogId(), 'result': 'success'})
             release_directory(True)
-        from resources.lib.profile_bootstrap import prepare_profile
-        prepare_profile()
         if root_request:
             # The dedicated UI opens in this same invocation; there is no second
             # RunScript interpreter or unfinished native directory behind it.
@@ -160,8 +192,12 @@ def main():
     finally:
         release_directory(False)
         if cover is not None:
-            xbmc.executebuiltin('Dialog.Close(%d,true)' % cover_id, True)
+            hide_cover('launch_cleanup')
+            if not cover_closing:
+                cover.close()
             report({'event': 'launch_cover_closed', 'stage': 'plugin_window_handoff',
+                    'close_method': 'owned_dialog_object', 'close_animation_limit_ms': 750,
+                    'owned_image_hidden': cover_hidden,
                     'result': 'cancelled' if cover.cancelled else 'success'})
 
 

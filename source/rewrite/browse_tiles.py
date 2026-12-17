@@ -12,6 +12,8 @@ def genres(section,rows):
         'grid_label':'ALL MOVIES' if section=='movies' else 'ALL TV SHOWS'}
     result=[dict(row,path=genre_path(section,row['address']),caption='Included with Prime',
         grid_label=row.get('artwork_label','')) for row in rows]+[all_row,
+        {'title':'Recently added','address':None,'path':'__recent__/'+section,
+         'caption':'Recently added to Prime','grid_label':'RECENTLY ADDED'},
         {'title':'Purchases','address':None,'path':'__purchases__/'+section,
          'caption':'Your purchased movies' if section=='movies' else 'Your purchased TV shows','grid_label':'PURCHASES'}]
     for row in result:

@@ -34,6 +34,13 @@ def dispatch(argv):
         elif mode=='renameUser':
             from .accounts import renameUser
             renameUser();result=True
+        elif mode=='StopCapture':
+            from .stop_capture import arm
+            arm(g.DATA_PATH,report)
+            g.dialog.ok('Smooth Prime','Stop capture is ready. Play a title, then stop it within two minutes. '
+                'Wait ten seconds, then open Diagnostics to export the report. '
+                'Kodi debug information appears temporarily and restores automatically.')
+            result=True
         elif mode in ('CheckUpdates','Diagnostics'):
             filename='check_updates.py' if mode=='CheckUpdates' else 'view_diagnostics.py'
             xbmc.executebuiltin('RunScript("'+str(Path(g.PLUGIN_PATH)/filename)+'")');result=True

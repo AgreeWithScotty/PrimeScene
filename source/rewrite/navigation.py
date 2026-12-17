@@ -14,7 +14,7 @@ from .prime_diagnostics import DiagnosticLog, exception_details
 from .public_catalog import STOREFRONT_HOSTS, safe_url
 
 ROOTS = ('__watching__', '__prime_movies__', '__prime_tv__', '__prime_sports__', '__service_directory__',
-    '__prime_purchases__','__prime_watchlist__','__purchases__/movies','__purchases__/tv')
+    '__prime_purchases__','__prime_watchlist__','__purchases__/movies','__purchases__/tv','__recent__/movies','__recent__/tv')
 PERSONAL_ROOTS=('__watching__','__prime_watchlist__','__prime_purchases__','__purchases__/movies','__purchases__/tv')
 FRESH_ROOTS=('__watching__','__prime_watchlist__')
 FRESH_SECONDS = 15 * 60
@@ -33,9 +33,13 @@ class StorefrontLoader:
         self.preview = ThreadPoolExecutor(max_workers=2, thread_name_prefix='PrimeGenrePreview')
         self.personal = ThreadPoolExecutor(max_workers=2,thread_name_prefix='PrimePersonal')
         self.ready = ready
-        self.readers = {root: (CatalogGateway(g), Lock()) for root in ROOTS}
+        self.readers = {}
+        for root in ROOTS:
+            self.readers[root]=(self.readers['__recent__/movies'] if root=='__recent__/tv' else (CatalogGateway(g),Lock()))
         self.routes = {root: root for root in ROOTS}
         self.cache, self.futures = {}, {}
+        self.progress_preview=None;self.progress_revision=0
+        self.watchlist_revision=0
         self.revalidate=set()
         self.background_paths, self.saved_checked = set(), set()
         self.focus_path = None
@@ -67,11 +71,16 @@ class StorefrontLoader:
                 self.readers[path]=(CatalogGateway(self.g),Lock())
 
     def preload_startup(self):
-        """Warm main catalogs, then the service index; never private history."""
-        for path in ('__prime_movies__','__prime_tv__','__service_directory__'):
+        """Warm account catalogs; history previews live only in this session."""
+        preview=self.peek('__prime_watchlist__')
+        if preview and self.ready is not None and self.current():
+            self.ready('__prime_watchlist__',preview)
+        for path in ('__prime_movies__','__prime_tv__','__service_directory__','__prime_watchlist__','__watching__'):
             self.request(path, background=True)
         self.report({'event':'startup_catalog_preload_started','stage':'preload',
-            'sections':['movies','tv','service_directory'],'background_workers':2,'foreground_workers':2,'result':'success'})
+            'sections':['movies','tv','service_directory','watchlist','in_progress'],'background_workers':2,'foreground_workers':2,
+            'personal_workers':2,'saved_watchlist_cards':len((preview or {}).get('rows') or []),
+            'watchlist_revalidated':True,'progress_disk_cache_used':False,'result':'success'})
 
     def preload_focus(self,path,adjacent=()):
         """Warm first pages for the focused genre and at most one neighbour."""
@@ -102,20 +111,66 @@ class StorefrontLoader:
             return self.canonical(path) in self.routes
 
     def peek(self, path):
-        """Memory lookup only: no filesystem, account database or network on click."""
-        if self.canonical(path) in FRESH_ROOTS:
-            return None
+        """Show account-owned cards immediately; preview is never a fresh result."""
+        if not self.current():return None
+        path=self.canonical(path)
         with self.lock:
-            entry = self.cache.get(self.canonical(path))
-            return deepcopy(entry[1]) if entry else None
+            entry = self.progress_preview if path=='__watching__' else self.cache.get(path)
+            if not entry:return None
+            packet=deepcopy(entry[1]);packet['next']=None
+            packet['_cache_preview']=True;packet['_cache_age_seconds']=max(0,round(time()-entry[0]))
+            return packet
 
-    def request(self, path, background=False, priority=False):
+    def invalidate_progress(self,reason):
+        """Discard pre-play observations before accepting changed watch state."""
+        with self.lock:
+            self.progress_preview=None;self.progress_revision+=1
+            for path in list(self.futures):
+                if self.routes.get(path)=='__watching__':
+                    future=self.futures.pop(path)
+                    if not future.done():future.cancel()
+            self.report({'event':'progress_preview_invalidated','stage':'watch_progress_settlement',
+                'reason':reason,'revision':self.progress_revision,'disk_cache_used':False,'result':'success'})
+
+    def invalidate_watchlist(self,reason):
+        """A pre-edit response cannot restore removed membership or its disk preview."""
+        root='__prime_watchlist__'
+        with self.lock:
+            disk_removed=True
+            self.watchlist_revision+=1
+            for path in list(self.futures):
+                if self.routes.get(path)==root:
+                    future=self.futures.pop(path)
+                    future.cancel()
+                    self.cache.pop(path,None)
+                    self.revalidate.add(path)
+            self.cache.pop(root,None);self.revalidate.add(root)
+            try:
+                persist_if_current(self.g.DATA_PATH,self.epoch,
+                    lambda:self._filename(root).unlink(missing_ok=True))
+            except OSError as error:
+                disk_removed=False
+                self.report({'event':'watchlist_cache_invalidation_failed','stage':'watchlist_edit',
+                    'exception':exception_details(error),'result':'failure'})
+            self.report({'event':'watchlist_cache_invalidated','stage':'watchlist_edit',
+                'revision':self.watchlist_revision,'reason':reason,'disk_preview_removed':disk_removed,
+                'result':'success' if disk_removed else 'partial'})
+
+    def request(self, path, background=False, priority=False,refresh=False):
         path = self.canonical(path)
         with self.lock:
             future = self.futures.get(path)
-            if path in FRESH_ROOTS:
+            if path=='__watching__':
                 self.cache.pop(path,None)
-                if future is not None and not future.done(): future.cancel()
+                if refresh:
+                    self.invalidate_progress('explicit_fresh_request');future=None
+                elif future is not None and not future.done():
+                    # A menu visit shares an already fresh startup/provider read.
+                    # Playback invalidates it explicitly before settlement.
+                    self.report({'event':'progress_request_shared','stage':'fresh_history_request',
+                        'revision':self.progress_revision,'result':'success'})
+                    return future
+            elif path=='__prime_watchlist__' and future is not None and not future.done():return future
             if path not in FRESH_ROOTS and future is not None and not future.done():
                 # A click bypasses queued speculation. An already running exact
                 # request is shared, never duplicated or put behind another root.
@@ -123,7 +178,7 @@ class StorefrontLoader:
                 self.report({'event':'catalog_preload_promoted','stage':'preload_queue',
                     'section':self.diagnostic_section(path),'result':'success'})
             entry = self.cache.get(path)
-            if (path not in FRESH_ROOTS and future is not None and future.done() and not future.cancelled()
+            if (not refresh and path not in FRESH_ROOTS and future is not None and future.done() and not future.cancelled()
                     and future.exception() is None and entry and path not in self.revalidate and time() - entry[0] < FRESH_SECONDS
                     and not entry[1].get('pagination_unavailable')
                     and (path!='__service_directory__' or entry[1].get('directory_complete'))):
@@ -135,7 +190,7 @@ class StorefrontLoader:
             else:self.background_paths.discard(path)
             executor=self.personal if self.routes.get(path) in PERSONAL_ROOTS else self.preview if priority else self.background if background else self.pool
             self.futures[path] = executor.submit(
-                self._load,path,monotonic(),token_hex(8),background,priority)
+                self._load,path,monotonic(),token_hex(8),background,priority,refresh,self.progress_revision,self.watchlist_revision)
             return self.futures[path]
 
     def _filename(self, path):
@@ -143,7 +198,6 @@ class StorefrontLoader:
 
     def _load_saved(self, root):
         self.saved_checked.add(root)
-        if root=='__prime_watchlist__':return
         if root == '__watching__':
             try:
                 from .progress_cache import discard_stored
@@ -162,12 +216,13 @@ class StorefrontLoader:
                     or saved.get('root') != root or not 0 <= time() - saved['saved'] < MAX_AGE):
                 return
             packet = saved['packet']
-            policy = ('prime_only' if root in ('__prime_movies__', '__prime_tv__') or root.startswith('__genre__/') else
+            policy = ('prime_only' if root in ('__prime_movies__', '__prime_tv__') or root.startswith(('__genre__/','__recent__/')) else
                       'account_library' if root == '__prime_purchases__' or root.startswith('__purchases__/') else 'watch_progress' if root == '__watching__' else
-                      'services' if root=='__service_directory__' else 'sports')
+                      'services' if root=='__service_directory__' else 'watchlist' if root=='__prime_watchlist__' else 'sports')
             if packet.get('catalog_policy') != policy:
                 return
             if root in PERSONAL_ROOTS and packet.get('personal_schema')!=2:return
+            if root=='__prime_watchlist__' and packet.get('watchlist_confirmed') is not True:return
             if not isinstance(packet.get('rows'), list) or len(packet['rows']) > 2000:
                 raise ValueError('Invalid catalog cache rows')
             for row in packet['rows']:
@@ -220,12 +275,17 @@ class StorefrontLoader:
 
     def _save(self, root, packet, bridge, saved):
         if packet.get('pagination_unavailable'):return
-        if root in FRESH_ROOTS or root=='__service_directory__' and not packet.get('directory_complete'):return
+        if root=='__watching__' or root=='__service_directory__' and not packet.get('directory_complete'):return
+        if root=='__prime_watchlist__' and packet.get('watchlist_confirmed') is not True:return
+        if root=='__prime_watchlist__' and not packet.get('rows') and not packet.get('empty_confirmed'):return
         # Only root/genre first-page caches survive a restart. Their real continuation
         # mapping is saved alongside them; no endpoint or fake page is invented.
+        snapshot=deepcopy(packet)
+        snapshot.pop('_watchlist_revision',None)
+        if root=='__prime_watchlist__':snapshot['next']=None
         content = json.dumps({'schema': 7, 'epoch': self.epoch, 'root': root,
-                              'saved': saved, 'packet': packet,
-                              'continuations': bridge.continuations}, ensure_ascii=True)
+                              'saved': saved, 'packet': snapshot,
+                              'continuations':{} if root=='__prime_watchlist__' else bridge.continuations}, ensure_ascii=True)
         target = self._filename(root)
 
         def write():
@@ -236,9 +296,10 @@ class StorefrontLoader:
         stored = persist_if_current(self.g.DATA_PATH, self.epoch, write)
         self.report({'event': 'catalog_cache_saved', 'section': self.diagnostic_section(root), 'stored': stored})
 
-    def _load(self, path, queued, attempt, background, priority=False):
+    def _load(self, path, queued, attempt, background, priority=False,refresh=False,progress_revision=None,watchlist_revision=None):
         started = monotonic()
         self.report({'event':'catalog_load_started','stage':'preload' if background else 'navigation',
+            'refresh_revision':'confirmed-preview-live-refresh-v1',
             'attempt_id':attempt,'section':self.diagnostic_section(path),
             'request_lane':'personal' if self.routes.get(path) in PERSONAL_ROOTS else 'genre_preview' if priority else 'background' if background else 'catalog',
             'queue_wait_ms':round((started-queued)*1000),'background':background,'result':'started'})
@@ -253,14 +314,12 @@ class StorefrontLoader:
             if path=='__watching__':
                 from .progress_cache import discard_stored
                 discard_stored(self.g.DATA_PATH,self.epoch,self.report)
-                bridge,reader_lock=CatalogGateway(self.g),Lock()
                 bridge.operation_observer=DiagnosticLog(self.g.DATA_PATH,self.g.addon.getAddonInfo('version'),
                     active=self.current,operation='in_progress')
                 entry=None
             elif path=='__prime_watchlist__':
-                bridge,reader_lock=CatalogGateway(self.g),Lock()
                 entry=None
-            if (entry and path not in self.revalidate and 0 <= time() - entry[0] < FRESH_SECONDS
+            if (not refresh and entry and path not in self.revalidate and 0 <= time() - entry[0] < FRESH_SECONDS
                     and not entry[1].get('pagination_unavailable')
                     and (path!='__service_directory__' or entry[1].get('directory_complete'))):
                 packet = deepcopy(entry[1])
@@ -283,6 +342,9 @@ class StorefrontLoader:
                             'load_elapsed_ms':round((monotonic()-started)*1000),'result':'published'})
                 reader_started=monotonic()
                 with reader_lock:
+                    if refresh:
+                        bridge.public_pages.clear()
+                        bridge.recent_discovery.clear()
                     observe=DiagnosticLog(self.g.DATA_PATH,self.g.addon.getAddonInfo('version'),
                         active=self.current,operation='watchlist' if root=='__prime_watchlist__' else 'in_progress' if fresh else 'catalog_preload' if background else 'catalog')
                     observe({'event':'catalog_reader_started','stage':'reader',
@@ -296,14 +358,32 @@ class StorefrontLoader:
                 source = 'network'
                 saved = time()
                 with self.lock:
+                    if root=='__prime_watchlist__':
+                        if watchlist_revision!=self.watchlist_revision:
+                            self.report({'event':'watchlist_result_invalidated','stage':'watchlist_edit',
+                                'attempt_id':attempt,'reason':'membership_changed_since_request','result':'cancelled'})
+                            return None
+                        packet['_watchlist_revision']=watchlist_revision
+                    if root=='__watching__' and progress_revision!=self.progress_revision:
+                        self.report({'event':'progress_result_invalidated','stage':'watch_progress_settlement',
+                            'attempt_id':attempt,'reason':'playback_changed_since_request','result':'cancelled'})
+                        return None
                     self.revalidate.discard(path)
-                    if not fresh: self.cache[path] = (saved, deepcopy(packet))
+                    if root!='__watching__': self.cache[path] = (saved, deepcopy(packet))
+                    elif path=='__watching__':
+                        self.progress_preview=(saved,deepcopy(packet))
+                        self.report({'event':'progress_preview_ready','stage':'fresh_history_preview',
+                            'attempt_id':attempt,'cards':len(packet.get('rows') or []),
+                            'revision':self.progress_revision,'disk_cache_used':False,'result':'success'})
                     if packet.get('next'):
                         self.routes[packet['next']] = root
                         if root in FRESH_ROOTS:self.readers[packet['next']]=(bridge,reader_lock)
-                if (path in ROOTS or path.startswith('__genre__/')) and not fresh:
+                if (path in ROOTS or path.startswith('__genre__/')) and root!='__watching__':
                     try:
-                        self._save(root, packet, bridge, saved)
+                        if root=='__prime_watchlist__':
+                            with self.lock:
+                                if watchlist_revision==self.watchlist_revision:self._save(root, packet, bridge, saved)
+                        else:self._save(root, packet, bridge, saved)
                     except Exception as error:
                         self.report({'event': 'catalog_cache_save_failed', 'section': self.diagnostic_section(root),
                                      'exception': exception_details(error), 'result': 'failure'})
@@ -338,8 +418,10 @@ class StorefrontLoader:
         self.background.shutdown(wait=True)
         self.preview.shutdown(wait=True)
         self.personal.shutdown(wait=True)
+        for bridge in {id(pair[0]):pair[0] for pair in self.readers.values()}.values():bridge.close()
         with self.lock:
             self.cache.clear()
+            self.progress_preview=None;self.progress_revision+=1
             self.revalidate.clear()
             self.futures.clear()
             self.routes.clear()

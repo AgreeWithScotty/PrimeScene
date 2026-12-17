@@ -7,7 +7,7 @@ from urllib.parse import quote_plus,unquote_plus,urlsplit
 from .account_state import account_epoch,current_account
 from .catalog_access import prime_included
 from .public_catalog import PublicCatalogError,STOREFRONT_HOSTS,ORIGIN,detail_id,fetch_page,safe_url,_read_page
-from .prime_diagnostics import DiagnosticLog,exception_details
+from .prime_diagnostics import DiagnosticLog,exception_details,route
 from .http_transport import HttpTransport
 from .collection_paging import identity as continuation_identity
 from . import collection_paging
@@ -28,9 +28,15 @@ def _card_info(card):
     }
     if card.landscape_url:
         info['landscape'] = card.landscape_url
+    if type(card.watchlisted) is bool:
+        info['watchlisted'] = card.watchlisted
     info['primeincluded'] = prime_included(card.access_evidence)
     info['access_evidence'] = card.access_evidence
     if card.resume_seconds is not None:info['resume_seconds']=card.resume_seconds
+    if card.remaining_seconds is not None:info['remaining_seconds']=card.remaining_seconds
+    for key in ('watch_state','progress_schema','progress_identity','progress_estimated'):
+        value=getattr(card,key)
+        if value:info[key]=value
     if card.fanart_url:
         info['fanart'] = card.fanart_url
     if card.plot:
@@ -56,11 +62,22 @@ class CatalogGateway:
         self.g=globals_instance;self.epoch=account_epoch(self.g.DATA_PATH)
         self.public_pages={};self.continuations={};self.continuation_paths={};self.details={}
         self.operation_observer=None
+        from .catalog_connections import CatalogConnections
+        self.connections=CatalogConnections(lambda:current_account(self.g.DATA_PATH,self.epoch))
+        self.personal_routes={}
+        self.recent_discovery={}
+
+    def close(self):
+        self.recent_discovery.clear()
+        self.connections.close();self.personal_routes.clear()
+        self.public_pages.clear();self.continuations.clear();self.continuation_paths.clear();self.details.clear()
 
     def _active(self,active):
-        valid=current_account(self.g.DATA_PATH,self.epoch) and active()
+        account_valid=current_account(self.g.DATA_PATH,self.epoch)
+        valid=account_valid and active()
         if not valid:
             self.public_pages.clear();self.continuations.clear();self.continuation_paths.clear();self.details.clear()
+            if not account_valid:self.close()
         return valid
 
     def _observe(self,active):
@@ -78,7 +95,7 @@ class CatalogGateway:
             headers=session_headers(self.g.DATA_PATH)
             headers.setdefault('User-Agent',self.g.configured_user_agent())
             client=HttpTransport(self.g.DATA_PATH,self.epoch,observe,hosts=STOREFRONT_HOSTS,
-                jar=jar,headers=headers)
+                jar=jar,headers=headers,pool=self.connections)
             yield client
             if self._active(active):persist_session(self.g.DATA_PATH,self.epoch,jar)
         finally:jar.clear()
@@ -93,6 +110,16 @@ class CatalogGateway:
 
     def read_tv(self,path,active):
         return self.detail(path,active)
+
+    def change_watchlist(self, row, wanted, active):
+        from .watchlist_actions import change
+        observe = self._observe(active)
+        entry = self.details.get(row.get('identity')) or {}
+        address = safe_url(row.get('detail_url') or entry.get('lazyLoadURL') or entry.get('ref'), STOREFRONT_HOSTS)
+        if not address:
+            raise PublicCatalogError('This title has no trusted Watchlist detail link. Open its season and try again.')
+        with self.session(active, observe) as client:
+            return change(client, address, wanted, lambda: self._active(active), observe)
 
     def detail(self,path,active):
         observe=self._observe(active);identifier=unquote_plus(path.rsplit('/',1)[-1])
@@ -150,6 +177,7 @@ class CatalogGateway:
             if not address:raise PublicCatalogError('The service has no trusted catalog address. Open Diagnostics.')
             packet=self.public_packet('channels',active,address)
         elif path in STOREFRONT_PAGES:packet=self.public_packet(STOREFRONT_PAGES[path],active)
+        elif path.startswith('__recent__/'):packet=self.recent_packet(path.split('/',1)[1],active)
         elif path.startswith('__genre__/'):
             _,section,encoded=path.split('/',2)
             if section not in ('movies','tv'):raise PublicCatalogError('Invalid genre section')
@@ -187,11 +215,41 @@ class CatalogGateway:
                 following=next_request if isinstance(address,dict) else next_request or result.next_url
                 packet={'rows':rows,'next':self._continuation('search',following,previous+(continuation_identity(address),))}
                 observe(dict(structure,event='search_page_parsed',result='success'))
+            elif page.startswith('recent_'):packet=self.recent_packet(page[len('recent_'):],active,address,previous)
             else:packet=self.public_packet(page,active,address,previous)
         elif path.startswith('__storefront__/'):packet=self.detail(path,active)
         else:raise PublicCatalogError('Unsupported catalog route. Reopen a top category.')
         if packet is not None and self._active(active):publish(packet)
         return packet
+
+    def recent_packet(self,section,active,continuation=None,previous=()):
+        from .recent_catalog import read
+        if not self._active(active):return None
+        observe=self._observe(active)
+        try:
+            with self.session(active,observe) as client:
+                result=read(client,section,observe,self.recent_discovery,
+                            lambda:self._active(active),continuation)
+        except Exception:
+            # Failed/expired continuation state must not poison a later retry.
+            self.recent_discovery.clear()
+            raise
+        if result is None or not self._active(active):return None
+        expected=('movie',) if section=='movies' else ('tvshow','season','episode')
+        rows=[];excluded=0
+        for card in result.cards:
+            if card.mediatype not in expected or not prime_included(card.access_evidence):excluded+=1;continue
+            address=safe_url(card.detail_url,STOREFRONT_HOSTS);identifier=detail_id(address) if address else None
+            if not identifier:excluded+=1;continue
+            self.details[identifier]={'title':card.title,'lazyLoadURL':address}
+            rows.append({'title':card.title,'identity':identifier,'detail_url':address,'video':False,
+                'url':self.g.pluginid+'pv/browse/__storefront__/'+quote_plus(identifier),'info':_card_info(card)})
+        next_path=self._continuation('recent_'+section,result.next_request or result.next_url,
+            previous+((continuation_identity(continuation),) if continuation else ()))
+        observe({'event':'recent_cards_ready','stage':'recent_publish','section':section,
+            'cards':len(rows),'excluded':excluded,'has_next':bool(next_path),'result':'success'})
+        return {'rows':rows,'next':next_path,'catalog_policy':'prime_only','source':'amazon_recent_collection',
+            'empty_confirmed':result.empty_confirmed,'notice':''}
 
     def services(self,active,publish=None):
         from .service_catalog import discover
@@ -252,10 +310,31 @@ class CatalogGateway:
                              'result': 'failure', 'cookie_objects': len(list(jar))})
                     raise CatalogSigninRequired('Use Sign out, then sign in again to reconnect the website session.')
                 opener = prime_signin.catalog_opener(
-                    jar, observer=observe, headers=session_store.session_headers(self.g.DATA_PATH))
+                    jar, observer=observe, headers=session_store.session_headers(self.g.DATA_PATH),pool=self.connections)
                 try:
-                    result = fetch_page('purchases' if page.startswith('purchased_') else page,
-                        opener=opener, continuation=continuation, observer=observe)
+                    selected=continuation;remembered=self.personal_routes.get(page)
+                    direct=page=='watchlist' and continuation is None and remembered and monotonic()-remembered[0]<300
+                    if direct:
+                        selected=remembered[1]
+                        observe({'event':'personal_route_reused','stage':'collection_navigation',
+                            'section':page,'address':route(selected),
+                            'age_seconds':round(monotonic()-remembered[0]),'result':'started'})
+                    try:
+                        result = fetch_page('purchases' if page.startswith('purchased_') else page,
+                            opener=opener, continuation=selected, observer=observe)
+                    except Exception as error:
+                        if not direct or isinstance(error,CatalogSigninRequired) or not self._active(active):raise
+                        self.personal_routes.pop(page,None)
+                        observe({'event':'personal_route_rediscovery','stage':'collection_navigation',
+                            'section':page,'address':route(selected),'status':getattr(error,'code',None),
+                            'exception':exception_details(error),'result':'retry'})
+                        result=fetch_page(page,opener=opener,observer=observe)
+                    if page=='watchlist' and continuation is None and result.watchlist_confirmed:
+                        address=safe_url(result.entry_url,STOREFRONT_HOSTS)
+                        if address:
+                            self.personal_routes[page]=(monotonic(),address)
+                            observe({'event':'personal_route_confirmed','stage':'collection_navigation',
+                                'section':page,'address':route(address),'result':'success'})
                 finally:
                     for cookie in jar:
                         observe.secret(cookie.value)
@@ -296,6 +375,7 @@ class CatalogGateway:
                 continue
             self.details.setdefault(identity, {'title': card.title, 'lazyLoadURL': url})
             info=_card_info(card)
+            if page=='watchlist':info['watchlisted']=True
             if page in ('sports','channels'):
                 info['access_label']=('Included with Prime' if info['primeincluded'] else
                     'Add-on subscription' if page=='channels' else 'Check event access')
@@ -316,6 +396,10 @@ class CatalogGateway:
                 'movie_rows':sum((row.get('info') or {}).get('mediatype')=='movie' for row in rows),
                 'tv_rows':sum((row.get('info') or {}).get('mediatype') in ('tvshow','season','episode') for row in rows),
                 'position_fields':sum('resume_seconds' in (row.get('info') or {}) for row in rows),
+                'duration_fields':sum(bool((row.get('info') or {}).get('duration')) for row in rows),
+                'percentage_fields':sum((row.get('info') or {}).get('percentplayed',0)>0 for row in rows),
+                'percentage_schemas':sorted({row['info'].get('progress_schema') for row in rows if row['info'].get('progress_schema')}),
+                'declared_progress_targets':sum(bool(row['info'].get('progress_identity')) for row in rows),
                 'rows':len(rows),'result':'success'})
             for row in rows: row['watching_only'] = True
         visited = previous_urls + ((continuation_identity(continuation),) if continuation else ())

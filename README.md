@@ -1,28 +1,30 @@
 # Smooth Prime for Kodi
 
-Independent native Prime Video catalog, account and playback backend, maintained
-by AgreeWithScotty. The dedicated Aurora Cinema interface is adapted from Scott's
-SmoothFlix. Native account verification, fresh In Progress, Prime-included Movies
-and TV, Sports, Purchases, description/artwork preloading and originating-card
-playback return use one permanent add-on: plugin.video.primeinterface.
+Current public installer: **0.2.83**
 
-## Screenshots
+[Download Smooth Prime 0.2.83](https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/release/packages/plugin.video.primeinterface/plugin.video.primeinterface-0.2.83.zip)
 
-![Smooth Prime home screen hero for Night of the Zoopocalypse](docs/screenshots/home.png)
+Install and update through the [PrimeScene repository](https://agreewithscotty.github.io/PrimeScene/)
+or [ScottyWins](https://agreewithscotty.github.io/ScottyWins/).
 
-![Mystery & Thriller](docs/screenshots/movie-genres.png)
+Maintained by AgreeWithScotty. Prime Video account, catalog and playback with the
+Aurora interface adapted from Scott's SmoothFlix. Playback stays in normal Kodi.
+Includes Watchlist add/remove controls, Recently Added collections in Movies and
+TV, progress information, original-quality artwork and accumulated regional,
+startup, seeking and replay-window fixes.
 
-![Kids & Family](docs/screenshots/genre-kids-family.png)
+On Windows x64, the HD helper downloads its pinned Google runtime directly from
+Google into persistent add-on data on first use and reuses it across updates.
+A separate Chrome installation is not required. Quality depends on Amazon's
+authorization and the available device/display capabilities.
 
-![Horror](docs/screenshots/genre-horror.png)
+Licenses apply per component; see [the license scope index](LICENSE).
+Python/XML source is included in the installer and mirrored in source/rewrite/.
+Preferred open adapter source, public headers and build information are in
+source/native-chrome-cdm/ and the installer ADAPTER-SOURCE.zip. The original helper
+has separate scoped terms in HELPER-LICENSE.txt and HELPER-SCOPE.json; third-party
+material keeps its own license rights. Historical releases keep their grants.
 
-Install/update through Prime Scene Repository or ScottyWins. Repository file-manager
-address: https://agreewithscotty.github.io/ScottyWins/
-Source and installable releases: packages/plugin.video.primeinterface/
-Current readable backend source: source/rewrite/. Complete source is inside each ZIP.
-
-Playback uses Kodi InputStream Adaptive and Widevine with your Amazon account.
-InputStream Helper handles Kodi's supported CDM setup. Settings includes account,
-playback, updates and complete diagnostics. No external browser playback or original
-Amazon add-on installation is required. See the package NOTICE.md and LICENSE.
-Historical releases retain their original source/license notices.
+Public updates use the release branch. Main's root addons.xml mirrors that stable
+feed for older repository installs; development/addons.xml is the development
+candidate. The testing branch retains its separate candidate index.

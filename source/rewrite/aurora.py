@@ -6,7 +6,7 @@ Scene PlayVideo URL. No separate Kodi skin is required.
 """
 from json import dumps, load, loads
 from copy import deepcopy
-from concurrent.futures import Future
+from concurrent.futures import Future, CancelledError
 from pathlib import Path
 from queue import Empty, Full, Queue
 from secrets import token_hex
@@ -29,7 +29,8 @@ from .navigation import StorefrontLoader
 from .artwork_cache import ImageCache
 from .image_quality import source_image,source_facts,POLICY_REVISION as ARTWORK_POLICY
 from .description_cache import DescriptionCache
-from .card_presentation import viewing_label, duration_seconds, position_seconds, progress_label, progress as progress_percent
+from .card_presentation import (viewing_label, duration_seconds, position_seconds, progress_label,
+    progress as progress_percent, needs_progress, enrich_progress)
 from .prime_diagnostics import DiagnosticLog, exception_details, route
 
 _BACK = (9, 10, 92)
@@ -47,6 +48,7 @@ ADDON_ID = 'plugin.video.primeinterface'
 # Estuary always ships Home.xml, so that name loads the skin window. These
 # names are not skin windows, so the add-on files are the ones that open.
 _HOME_XML = 'PrimeSceneHome.xml'
+_ACCOUNT_READY_CONTROL = 8999
 # Every role uses the original, including small cards and service tiles.
 _CARD_ART = None
 _HERO_ART = None
@@ -221,11 +223,11 @@ def _browse_path(pluginid, url):
 _PRIMARY_SECTIONS = {'__watching__': ('home', 'In Progress'), '__prime_movies__': ('movies', 'Movies'), '__prime_tv__': ('tv', 'TV'),
                      '__prime_sports__': ('extras', 'Sports'), '__prime_channels__': ('extras', 'Add-on subscriptions'),
                      '__extras__': ('extras','Extras'), '__prime_watchlist__': ('watchlist', 'Watchlist')}
-_NAV_VALUES = ('home', 'movies', 'tv', 'extras', 'watchlist')
+_NAV_VALUES = ('movies', 'tv', 'watchlist', 'home', 'extras')
 _SECTION_PATHS = set(_PRIMARY_SECTIONS) | {'root', '__prime_home__', '__legacy_sports__','__genres__/movies','__genres__/tv',
     '__prime_purchases__','__purchases__/movies','__purchases__/tv'}
 _DETAIL_KEYS = ('plot', 'year', 'duration', 'runtime', 'mpaa', 'rating', 'genre', 'genres',
-                'seasons', 'season', 'episode', 'premiered', 'mediatype', 'fanart', 'thumb', 'poster')
+                'seasons', 'season', 'episode', 'premiered', 'mediatype', 'fanart', 'thumb', 'poster', 'landscape')
 
 
 def _detail_path(pluginid, row):
@@ -393,7 +395,8 @@ def _item(row, title_art='', image_cache=None, report=None):
     item.setProperty('Meta', meta)
     item.setProperty('Watched', '%s%% WATCHED' % _progress(info) if _progress(info) else meta)
     item.setProperty('ViewingLabel',viewing_label(info))
-    item.setProperty('ProgressLabel',clean(progress_label(info) or viewing_label(info)))
+    item.setProperty('ProgressLabel',clean(progress_label(info) or viewing_label(info) or
+        ('Continue watching' if row.get('watching_only') else '')))
     card_bits=[]
     if _kind(info)=='episode':card_bits.append('S%sE%s'%(str(info.get('season') or 0).zfill(2),str(info.get('episode') or 0).zfill(2)))
     elif _kind(info)=='season' and info.get('season') is not None:card_bits.append('Season '+str(info['season']))
@@ -414,11 +417,14 @@ def _item(row, title_art='', image_cache=None, report=None):
         item.setProperty('TitleArt', title_art)
     try:
         tag = item.getVideoInfoTag()
+        watched=viewing_label(info)=='Watched'
+        if hasattr(tag,'setPlaycount') and ('playcount' in info or info.get('watch_state')):
+            tag.setPlaycount(1 if watched else 0)
         progress = _progress(info)
         if hasattr(tag, 'setResumePoint'):
             known_total=duration_seconds(info);total=known_total or 100
             position=position_seconds(info) if known_total else progress
-            tag.setResumePoint(position if position is not None else total*progress/100,total)
+            tag.setResumePoint(0 if watched else position if position is not None else total*progress/100,total)
         if title and hasattr(tag, 'setTitle'):
             tag.setTitle(title)
         if plot and hasattr(tag, 'setPlot'):
@@ -558,7 +564,10 @@ class _AccountMonitor(xbmc.Monitor):
         self.window = window
 
     def onNotification(self, sender, method, data):
-        if self.window is not None and sender == ADDON_ID and method.rsplit('.', 1)[-1] == 'account_invalidated':
+        if self.window is None or sender != ADDON_ID:return
+        if method.rsplit('.', 1)[-1] == 'account_verified':
+            self.window._queue_account_refresh()
+        elif method.rsplit('.', 1)[-1] == 'account_invalidated':
             self.window.stop.set()
             from .account_state import clear_runtime
             try:
@@ -572,6 +581,9 @@ class AuroraHome(xbmcgui.WindowXML):
         self.g = kwargs.pop('globals_instance')
         self.account_name = kwargs.pop('account_name', None)
         self.account_action = kwargs.pop('account_action', None)
+        self._account_refresh_pending = Event()
+        self._account_refresh_lock = RLock()
+        self._account_refreshing = False
         self.offer_signin = kwargs.pop('offer_signin', False)
         self.launch_diagnostics = kwargs.pop('launch_diagnostics', None)
         _prepare(self, args)
@@ -582,6 +594,7 @@ class AuroraHome(xbmcgui.WindowXML):
         self.generation = 0
         self.rows = []
         self.history = []
+        self._back_menu_ready=False
         self.path = '__genres__/movies'
         self.query = None
         self.heading = 'Movies'
@@ -602,9 +615,11 @@ class AuroraHome(xbmcgui.WindowXML):
         self.detail_jobs = Queue()
         self.detail_worker = None
         self.play_jobs, self.play_worker = Queue(), None
+        self.watchlist_worker = None
+        self._watchlist_busy = False
         self.genre_worker = None
         self.genre_jobs = Queue()
-        self.preloaded_catalogs = Queue(maxsize=4)
+        self.preloaded_catalogs = Queue(maxsize=6)
         self._genre_focus = None
         self._genre_panel_reported = None
         self._genre_selection = None
@@ -612,6 +627,7 @@ class AuroraHome(xbmcgui.WindowXML):
         self.genre_requested = set()
         self.genre_owner = None
         self._genre_rows = []
+        self._genre_section = None
         self.service_rows=[];self._service_future=None;self._tile_items={};self._tile_art={}
         self.bridge = None
         self.bridge_lock = Lock()
@@ -680,6 +696,7 @@ class AuroraHome(xbmcgui.WindowXML):
     def _restore_controls(self, stage):
         """A live Python window can outlive Kodi's native view controls/textures."""
         started = monotonic()
+        self.setProperty('StartupSplash','');self.setProperty('StartupNotice','')
         before_view = self.getCurrentContainerId()
         before_size = self.getListSize()
         if xbmcgui.getCurrentWindowId() != self.window_id:
@@ -746,9 +763,12 @@ class AuroraHome(xbmcgui.WindowXML):
             view = self.getCurrentContainerId()
             focus = self.getFocusId()
             position = self._selected_index()
-            valid = (view == 200 and native_count == len(self.rows)
-                     and focus == (200 if self.items else self._menu_control())
-                     and (not self.items or position == selected))
+            binding_valid=view==200 and native_count==len(self.rows)
+            focus_valid=focus==(200 if self.items else self._menu_control()) and (not self.items or position==selected)
+            # WINDOW_INIT can report focus 0 until Kodi finishes initialization.
+            # The return worker selects focus after this callback; a verified
+            # list binding must not become an error or a one-second timeout.
+            valid=binding_valid and (focus_valid or stage=='window_on_init')
         self.performance({'event': 'window_controls_restored', 'stage': stage,
             'request_id': (origin or {}).get('request_id'),
             'previous_view_id': before_view, 'previous_native_cards': before_size,
@@ -757,6 +777,8 @@ class AuroraHome(xbmcgui.WindowXML):
             'focused_control': focus, 'expected_index': selected, 'actual_index': position,
             'container_cards_label': xbmc.getInfoLabel('Container(200).NumItems'),
             'catalog_worker_alive': bool(self.worker and self.worker.is_alive()),
+            'native_binding_confirmed':binding_valid,'focus_settled':focus_valid,
+            'focus_deferred_until_window_ready':binding_valid and not focus_valid and stage=='window_on_init',
             'elapsed_ms': round((monotonic()-started)*1000),
             'result': 'success' if valid else 'failure'})
         if not valid:
@@ -792,6 +814,20 @@ class AuroraHome(xbmcgui.WindowXML):
         self.performance = DiagnosticLog(self.g.DATA_PATH, self.g.addon.getAddonInfo('version'),
             active=lambda: report_epoch is None or current_account(self.g.DATA_PATH, report_epoch),
             operation='interface_performance')
+        try:
+            menu=[]
+            for control_id in (301,302,308,309,303,304,305):
+                control=self.getControl(control_id)
+                menu.append({'control_id':control_id,'label':control.getLabel(),
+                    'left':control.getPosition()[0],'width':control.getWidth()})
+            observed=sorted(menu,key=lambda entry:entry['left'])
+            valid=[entry['control_id'] for entry in observed]==[301,302,308,309,303,304,305]
+            self.performance({'event':'main_menu_layout','stage':'native_controls_initialized',
+                'controls':observed,'layout_revision':'movies_tv_watchlist_progress_extras_v1',
+                'result':'success' if valid else 'failure'})
+        except Exception as error:
+            self.performance({'event':'main_menu_layout','stage':'native_controls_initialized',
+                'exception':exception_details(error),'result':'unavailable'})
         from .display_text import configure
         configure(self.performance)
         self._set_hero_status('', '')
@@ -806,8 +842,11 @@ class AuroraHome(xbmcgui.WindowXML):
         self.play_worker = Thread(target=self._play_loop, name='PrimeTitleActions', daemon=True)
         self.visual_worker = Thread(target=self._visual_loop, name='PrimeVisuals', daemon=True)
         self.genre_worker = Thread(target=self._genre_loop,name='PrimeGenres',daemon=True)
-        self._startup={'started':monotonic(),'signature':None,'bound_at':None}
-        self._genre_discovery='pending';self._genre_warm_signature=None;self.setProperty('StartupSplash','1');self.setProperty('StartupNotice','')
+        self._startup=None
+        self._artwork_observation={'started':monotonic(),'signature':None}
+        self._genre_discovery='pending';self._genre_warm_signature=None
+        self.setProperty('StartupSplash','');self.setProperty('StartupNotice','')
+        self.setProperty('ArtworkRecovery','1')
         self.setProperty('GenreEntryFocus','1')
         self._show_genres(301,focus_grid=False)
         self.setFocusId(301)
@@ -816,10 +855,10 @@ class AuroraHome(xbmcgui.WindowXML):
         self.performance({'event':'interface_configuration','stage':'presentation',
             'content_columns':4,'content_rows':1,'content_flow':'horizontal_fixedlist','content_card_ratio':'16:9','base_background':'000000',
             'genre_artwork':'preloaded_amazon_title_backdrops','genre_layout':'expanding_cinematic_planes',
-            'startup_splash_min_seconds':3,'startup_artwork_notice_after_seconds':25,'bundled_genre_backgrounds':False,
+            'startup_splash_min_seconds':0,'startup_waits_for_artwork':False,'bundled_genre_backgrounds':False,
             'startup_artwork_section':'movies','startup_artwork_count':4,'remaining_genres_continue':True,
             'presentation_revision':'personal-lists-distinct-art-recovery-draft','genre_artwork_metadata_pages_per_genre':1,
-            'startup_artwork_max_wait_seconds':45,'startup_waits_for_tv_metadata':False,
+            'startup_artwork_max_wait_seconds':0,'startup_waits_for_tv_metadata':False,
             'genre_plane_width':1600,'genre_edge_plane_width':1760,'genre_spine_width':160,'genre_transition_ms':320,
             'genre_preview_first_pages':2,'genre_preview_lane':'separate_from_startup_pagination',
             'native_binding_retained_when_confirmed':True,'result':'success'})
@@ -829,6 +868,9 @@ class AuroraHome(xbmcgui.WindowXML):
         self.visual_worker.start()
         self.genre_worker.start()
         self.return_worker.start()
+        self.performance({'event':'startup_splash_released','stage':'native_controls_initialized',
+            'artwork_wait':False,'metadata_wait':False,'maximum_artwork_wait_seconds':0,
+            'background_preload_continues':True,'selected_control':self.getFocusId(),'result':'success'})
         if self.launch_diagnostics is not None:
             self.launch_diagnostics({'event': 'interface_ready', 'signed_in': True,
                                      'current_window_id': xbmcgui.getCurrentWindowId()})
@@ -837,6 +879,51 @@ class AuroraHome(xbmcgui.WindowXML):
         from .account_state import needs_cleanup
         name = self.account_name() if self.account_name is not None else ''
         self.setProperty('AccountLabel', 'Finish sign out' if needs_cleanup(self.g.DATA_PATH) else 'Sign out' if name else 'Sign in')
+
+    def _queue_account_refresh(self):
+        if self.window_id is None or self._account_refresh_pending.is_set():return
+        self._account_refresh_pending.set()
+        report=DiagnosticLog(self.g.DATA_PATH,self.g.addon.getAddonInfo('version'),operation='account_handoff')
+        try:
+            xbmc.executebuiltin('SendClick(%d,%d)'%(self.window_id,_ACCOUNT_READY_CONTROL))
+            report({'event':'account_interface_refresh_queued','stage':'account_handoff','result':'success'})
+        except Exception as error:
+            self._account_refresh_pending.clear()
+            report({'event':'account_interface_refresh_queue_failed','stage':'account_handoff',
+                'exception':exception_details(error),'result':'failure'})
+
+    def _refresh_account_interface(self, source):
+        with self._account_refresh_lock:
+            if self._account_refreshing:return
+            self._account_refreshing=True
+            self._account_refresh_pending.clear()
+            started=monotonic()
+            report=DiagnosticLog(self.g.DATA_PATH,self.g.addon.getAddonInfo('version'),operation='account_handoff')
+            try:
+                from .account_state import account_epoch
+                from .accounts import reset_runtime
+                reset_runtime(self.g.DATA_PATH)
+                signed_in=bool(self.account_name and self.account_name())
+                epoch=account_epoch(self.g.DATA_PATH)
+                current=(signed_in and self.account_generation==epoch and self.worker is not None
+                    and self.worker.is_alive() and not self.stop.is_set())
+                if not current:
+                    if self.worker is not None:self.pause_catalog('Loading account...')
+                    self.stop=Event()
+                    if signed_in:self._initialize_controls()
+                    else:self.show_signed_out()
+                self.update_account_button()
+                report({'event':'account_interface_refreshed','stage':'account_handoff','source':source,
+                    'signed_in':signed_in,'already_current':current,
+                    'catalog_worker_alive':bool(self.worker and self.worker.is_alive()),
+                    'native_window_active':xbmcgui.getCurrentWindowId()==self.window_id,
+                    'elapsed_ms':round((monotonic()-started)*1000),'result':'success'})
+            except Exception as error:
+                report({'event':'account_interface_refresh_failed','stage':'account_handoff','source':source,
+                    'elapsed_ms':round((monotonic()-started)*1000),'exception':exception_details(error),'result':'failure'})
+                self.setProperty('StartupSplash','')
+                self.g.dialog.ok('Smooth Prime','The account view could not refresh. Your saved sign-in was kept. Open Diagnostics for the report.')
+            finally:self._account_refreshing=False
 
     def show_signed_out(self):
         self._startup=None;self.setProperty('StartupSplash','');self.setProperty('ArtworkRecovery','')
@@ -848,9 +935,9 @@ class AuroraHome(xbmcgui.WindowXML):
         reset_account_observations();self._reported_display_signature=None
         self._progress_refresh_generation=None
         self.setProperty('ProgressRefreshing','');self.setProperty('ProgressRefreshArt','')
-        self.genre_cache.clear();self.genre_requested.clear();self._genre_rows=[];self.genre_owner=None
+        self.genre_cache.clear();self.genre_requested.clear();self._genre_rows=[];self.genre_owner=None;self._genre_section=None
         self.service_rows=[];self._service_future=None;self._tile_items={};self._tile_art={}
-        self.preloaded_catalogs=Queue(maxsize=4);self._genre_focus=None
+        self.preloaded_catalogs=Queue(maxsize=6);self._genre_focus=None
         self.setProperty('GenrePanel','')
         self._pending_progress_return = self._progress_return_request = None
         self._resume_selection = None
@@ -925,21 +1012,24 @@ class AuroraHome(xbmcgui.WindowXML):
             self.title_cache.clear()
             self.known_details.clear()
         self.clearList()
-        for worker in (self.worker, self.detail_worker, self.play_worker, self.visual_worker, self.return_worker, self.genre_worker):
+        for worker in (self.worker, self.detail_worker, self.play_worker, self.visual_worker, self.return_worker, self.genre_worker, self.watchlist_worker):
             if worker is not None and worker is not current_thread():
                 while worker.is_alive():
                     worker.join(0.1)
         self.worker = None
         self.detail_worker = None
         self.play_worker = None
+        self.watchlist_worker = None
+        self._watchlist_busy = False
         self.genre_worker = None
         self.genre_jobs = Queue()
-        self.preloaded_catalogs = Queue(maxsize=4)
+        self.preloaded_catalogs = Queue(maxsize=6)
         self._genre_focus = None
         self.genre_cache.clear()
         self.genre_requested.clear()
         self.genre_owner = None
         self._genre_rows = []
+        self._genre_section = None
         self.service_rows=[];self._service_future=None;self._tile_items={};self._tile_art={}
         self.setProperty('GenrePanel','')
         self.visual_worker = None
@@ -983,6 +1073,7 @@ class AuroraHome(xbmcgui.WindowXML):
             if self._progress_return_request == marker:return
             self._progress_return_request=marker
             self.nav='home'
+            if self.loader is not None:self.loader.invalidate_progress('playback_settled')
             self.navigate('__watching__',remember=False,heading='In Progress',save_current=False)
             self._pending_progress_return={'generation':self.generation,'request_id':request_id,
                 'identity':origin.get('identity'),'url':origin.get('url'),'selected':origin['selected']}
@@ -1012,14 +1103,16 @@ class AuroraHome(xbmcgui.WindowXML):
             try:
                 request=loads(command);pending=_read_note(self.g.DATA_PATH) or {}
                 origin=self.playback_origin
-                if origin is None and self._returned_playback_request==request.get('request_id'):
-                    continue
                 if (self.stop.is_set() or self.getProperty('InterfaceSession')!=self.interface_session
                     or pending.get('request_id') and pending['request_id']!=request.get('request_id')
                     or _playing(xbmc.Player()) or origin and origin.get('request_id') not in (None,request.get('request_id'))):
                     self.performance({'event':'playback_card_return_cancelled','request_id':request.get('request_id'),
                         'reason':'interface_invalidated_or_new_playback','result':'cancelled'});continue
+                if origin is None and self._returned_playback_request==request.get('request_id'):
+                    if request.get('progress_ready'):self._preload_progress_return(request.get('request_id'))
+                    continue
                 self._play_token+=1;source='current_view';fresh=bool(origin and origin['path']=='__watching__')
+                episode_view=bool(origin and (origin.get('series') or {}).get('view')=='episodes')
                 if fresh:source='fresh_amazon_progress'
                 elif origin:
                     self.nav=origin['nav']
@@ -1033,6 +1126,22 @@ class AuroraHome(xbmcgui.WindowXML):
                         source='origin_snapshot'
                     self.history=list(origin['history'])
                 before=xbmcgui.getCurrentWindowId();activated=False
+                if before==12005:
+                    # Stock Kodi performs PreviousWindow during playback cleanup.
+                    # Give that owned transition a few frames before posting a
+                    # competing activation into the same cleanup sequence.
+                    settle_started=monotonic();observed=[before]
+                    while not self.stop.is_set() and monotonic()-settle_started<.25:
+                        current=xbmcgui.getCurrentWindowId()
+                        if current!=observed[-1]:observed.append(current)
+                        if current!=12005:break
+                        if self.stop.wait(.01):break
+                    self.performance({'event':'playback_native_return_observed','stage':'native_window_settlement',
+                        'request_id':request.get('request_id'),'observed_window_ids':observed,
+                        'native_catalog_return':xbmcgui.getCurrentWindowId()==self.window_id,
+                        'elapsed_ms':round((monotonic()-settle_started)*1000),
+                        'result':'success' if xbmcgui.getCurrentWindowId()==self.window_id else 'fallback_required'})
+                    if _playing(xbmc.Player()):continue
                 # Kodi may already have returned. Activating that same ID forces
                 # CloseWindowSync and WINDOW_INIT again, producing the flash.
                 if self.stop.is_set():continue
@@ -1041,8 +1150,8 @@ class AuroraHome(xbmcgui.WindowXML):
                     self.performance({'event':'playback_return_activation_requested','stage':'immediate_return',
                         'request_id':request.get('request_id'),'previous_window_id':before,
                         'target_window_id':self.window_id,'screen_mode':xbmc.getInfoLabel('System.ScreenMode') or None,
-                        'intentional_grace_ms':0,'result':'started'})
-                    xbmc.executebuiltin('ActivateWindow(%d)'%self.window_id,True)
+                        'intentional_grace_ms':0,'activation_dispatch':'asynchronous','result':'started'})
+                    xbmc.executebuiltin('ActivateWindow(%d)'%self.window_id,False)
                     self._reactivation_ready.wait(1.0)
                 if xbmcgui.getCurrentWindowId()!=self.window_id:raise RuntimeError('Kodi did not return to the catalog window')
                 if self.getCurrentContainerId()!=200 or self.getListSize()!=len(self.rows):
@@ -1073,11 +1182,57 @@ class AuroraHome(xbmcgui.WindowXML):
                     'result':'pending_progress_settlement' if fresh and not request.get('progress_ready') else
                         'pending_fresh_list' if fresh and self._pending_progress_return else 'success'})
                 self._returned_playback_request=request.get('request_id')
-                if (not fresh or request.get('progress_ready')) and self.playback_origin is origin:self.playback_origin=None
+                if episode_view and request.get('progress_ready'):self._refresh_episode_return(origin)
+                if not fresh and request.get('progress_ready'):self._preload_progress_return(request.get('request_id'))
+                if (not fresh and not episode_view or request.get('progress_ready')) and self.playback_origin is origin:self.playback_origin=None
                 self._resume_selection=None
             except Exception as error:
                 self.performance({'event':'playback_card_return_failed','request_id':request.get('request_id'),
                     'exception':exception_details(error),'elapsed_ms':round((monotonic()-started)*1000),'result':'failure'})
+
+    def _preload_progress_return(self,request_id):
+        if getattr(self,'_progress_warmed_request',None)==request_id or self.loader is None:return
+        self._progress_warmed_request=request_id
+        self.loader.invalidate_progress('playback_settled')
+        self.loader.request('__watching__',background=True)
+        self.performance({'event':'progress_return_preload_started','stage':'watch_progress_settlement',
+            'request_id':request_id,'provider_STOP_completed':True,'disk_cache_used':False,'result':'started'})
+
+    def _refresh_episode_return(self,origin):
+        request_id=origin.get('request_id')
+        if getattr(self,'_episode_refresh_request',None)==request_id or self.loader is None:return
+        with self.lock:
+            if (self.path,self.query)!=(origin['path'],origin['query']):return
+            self._episode_refresh_request=request_id
+            # Retain the rendered rail but invalidate any older page prefetch.
+            self.generation+=1;token=self.generation
+            self.pending_path=None;self.next_path=None;self.busy=False
+        path=(origin.get('series') or {}).get('requested_path') or origin['path']
+        def read():
+            packet=self._read_tv_detail(path,token);seen={path}
+            while packet and packet.get('next') and not any(r.get('url')==origin['url'] for r in packet.get('rows') or []):
+                next_path=packet['next']
+                if next_path in seen or len(seen)>=100:raise RuntimeError('Episode progress continuation repeated')
+                seen.add(next_path);page=self._read_tv_detail(next_path,token)
+                if page is None:return None
+                packet=dict(packet,rows=(packet.get('rows') or [])+(page.get('rows') or []),next=page.get('next'))
+            return packet
+        def ready(future):
+            try:
+                packet=future.result()
+                if self.stop.is_set() or token!=self.generation or packet is None:
+                    self.performance({'event':'episode_progress_return_refresh','stage':'watch_progress_settlement',
+                        'request_id':request_id,'reason':'view_changed_or_cancelled','result':'cancelled'});return
+                packet=dict(packet,rows=[r for r in packet.get('rows') or [] if _kind(r.get('info'))=='episode'])
+                self._publish_progress_refresh(token,packet,kind='episodes')
+                self.performance({'event':'episode_progress_return_refresh','stage':'watch_progress_settlement',
+                    'request_id':request_id,'episodes':len(packet['rows']),'source':'fresh_Amazon_after_STOP','result':'success'})
+            except Exception as error:
+                self.performance({'event':'episode_progress_return_refresh','stage':'watch_progress_settlement',
+                    'request_id':request_id,'exception':exception_details(error),'result':'failure'})
+                if token==self.generation and not self.stop.is_set():
+                    self.setProperty('SectionNotice','Episode viewing status could not be refreshed. Reopen the season to retry.')
+        self.loader.personal.submit(read).add_done_callback(ready)
 
     def _capture_playback_origin(self):
         """Capture at click time, before asynchronous title resolution can finish."""
@@ -1105,6 +1260,7 @@ class AuroraHome(xbmcgui.WindowXML):
             parts=urlsplit(row['url']);query=dict(parse_qsl(parts.query));query['resume']='start'
             row=dict(row,url=urlunsplit((parts.scheme,parts.netloc,parts.path,urlencode(query),parts.fragment)))
         self.playback_origin = origin
+        if self.loader is not None:self.loader.invalidate_progress('playback_started')
         self._returned_playback_request = None
         play_row(row, self.g.DATA_PATH, self.account_generation)
         note = _read_note(self.g.DATA_PATH) or {}
@@ -1116,21 +1272,32 @@ class AuroraHome(xbmcgui.WindowXML):
             'series_context': bool(origin['series']), 'result': 'success'})
 
     def _section_label(self):
-        self.setProperty('Section', '' if self.path in _SECTION_PATHS else clean(self.heading or '').upper())
+        # The opening catalog title can contain a different season number.
+        # Season/episode cards already carry their own current names.
+        self.setProperty('Section', '' if self.series_context or self.path in _SECTION_PATHS
+            else clean(self.heading or '').upper())
 
     def _save_view(self):
-        if (self.path == '__watching__' or (self.series_context or {}).get('watching_only')
-                or getattr(self,'_personal_pagination_unavailable',False)):
+        watchlist=self.path=='__prime_watchlist__'
+        if (self.path=='__watching__' or (self.series_context or {}).get('watching_only')
+                or not watchlist and getattr(self,'_personal_pagination_unavailable',False)):
             self.views.pop((self.path,self.query),None)
             return
         if self.rows:
             self.views[(self.path, self.query)] = {'rows': list(self.rows), 'items': list(self.items),
                 'next': self.next_path or self.pending_path, 'prefetch_at': self.prefetch_at, 'selected': self._selected_index(),
-                'series': deepcopy(self.series_context)}
+                'series': deepcopy(self.series_context),
+                'pagination_unavailable':getattr(self,'_personal_pagination_unavailable',False)}
+            if watchlist:self.performance({'event':'watchlist_view_saved','stage':'view_memory',
+                'generation':self.generation,'cards':len(self.rows),'native_items_retained':True,
+                'continuation_requires_refresh':True,'result':'success'})
             if len(self.views) > 12:
                 oldest = next((key for key in self.views if key[0] not in _SECTION_PATHS), None)
                 if oldest is not None:
                     self.views.pop(oldest)
+        elif watchlist:
+            # A confirmed empty list must not restore a previous membership.
+            self.views.pop((self.path,self.query),None)
 
     def _dismiss_pending_playback_refresh(self):
         origin=self.playback_origin
@@ -1141,6 +1308,7 @@ class AuroraHome(xbmcgui.WindowXML):
 
     def navigate(self, path, remember=True, query=None, selection=None, heading=None, series=None, save_current=True, intro_art=''):
         if self.stop.is_set():return
+        self._back_menu_ready=False
         self._cancel_genre_selection('navigation_changed')
         if (path,query)!=(self.path,self.query):self._dismiss_pending_playback_refresh()
         if self.account_name is not None and not self.account_name():
@@ -1156,6 +1324,8 @@ class AuroraHome(xbmcgui.WindowXML):
             if save_current:
                 self._save_view()
             refreshing_progress=path=='__watching__' and self.path=='__watching__' and bool(self.rows)
+            refreshing_watchlist=path=='__prime_watchlist__' and self.path==path and bool(self.rows)
+            retaining_cards=refreshing_progress or refreshing_watchlist
             visible_cards = len(self.rows)
             if remember and ((path, query) != (self.path, self.query) or series_changed):
                 previous_nav = _PRIMARY_SECTIONS.get(self.path, (self.nav, ''))[0]
@@ -1165,7 +1335,7 @@ class AuroraHome(xbmcgui.WindowXML):
             self.query = query
             self.heading = heading or 'Movies'
             self.generation += 1
-            if not refreshing_progress:
+            if not retaining_cards:
                 self.rows = []
                 self.items, self.row_keys = [], set()
             self.next_path = None
@@ -1175,11 +1345,12 @@ class AuroraHome(xbmcgui.WindowXML):
             self.busy = True
             self._restore = selection
             token = self.generation
+            self._catalog_refresh_generation=token if refreshing_watchlist else None
             self._progress_refresh_generation=token if refreshing_progress else None
             self._navigation_started = monotonic()
             if series_changed:self.views.pop((path,query),None)
-            cached = self.views.get((path, query)) if path not in ('__watching__','__prime_watchlist__') else None
-            if cached and cached.get('pagination_unavailable'):cached=None
+            cached = self.views.get((path, query)) if path!='__watching__' and not retaining_cards else None
+            if cached and cached.get('pagination_unavailable') and path!='__prime_watchlist__':cached=None
             self._personal_pagination_unavailable=False
             self.series_context = deepcopy(cached.get('series')) if cached else deepcopy(series)
         self.performance({'event': 'navigation_started', 'generation': token,
@@ -1191,7 +1362,7 @@ class AuroraHome(xbmcgui.WindowXML):
         self.setProperty('SectionNotice','')
         # Kodi cannot focus an empty list. Park on this section's selector
         # before clearing it, then focus the new cards when they arrive.
-        if not refreshing_progress and self.getFocusId() in (200,410,415):
+        if not retaining_cards and self.getFocusId() in (200,410,415):
             self._focus_first_generation=token
             self.setFocusId(self._menu_control())
         self._section_label()
@@ -1217,7 +1388,7 @@ class AuroraHome(xbmcgui.WindowXML):
                 'cache_reuse':False,'result':'success'})
         else:
             self._pending_progress_return=None
-        if not cached and not refreshing_progress:
+        if not cached and not retaining_cards:
             self.clearList()
             self._replace_rail=False
             from .browse_status import browse_intro
@@ -1241,8 +1412,20 @@ class AuroraHome(xbmcgui.WindowXML):
             if self.items:
                 self.setProperty('ShowSplash', '')
             self.performance({'event': 'navigation_restored', 'source': 'view_memory', 'cards': len(self.rows),
-                              'generation': token,
+                              'generation': token,'section':path if path in _SECTION_PATHS else 'detail_or_search',
+                              'native_items_reused':True,'fresh_refresh_pending':self.loader is not None and self.loader.handles(path),
                               'elapsed_ms': round((monotonic() - self._navigation_started) * 1000), 'result': 'success'})
+            if self.loader is not None and self.loader.handles(path):
+                self._catalog_refresh_generation=token;self.next_path=None;self.busy=True
+                if path=='__prime_watchlist__':
+                    # The rendered preview is reusable; its regional paging is
+                    # not. Revalidate the current marketplace on every visit.
+                    self._personal_pagination_unavailable=bool(cached.get('pagination_unavailable'))
+                    loader=self.loader;future=loader.request(path,refresh=True)
+                    future.add_done_callback(lambda result:self._personal_ready(token,path,loader,result))
+                    return
+                future=self.loader.request(path,refresh=True)
+                future.add_done_callback(lambda result:self._cached_refresh_ready(token,path,result))
             return
         # Only a refresh of the same live list retains its own cards.
         self._replace_rail = False
@@ -1258,8 +1441,12 @@ class AuroraHome(xbmcgui.WindowXML):
             prefetched=self.loader.peek(path)
             if prefetched:
                 self._publish(token,prefetched)
+                if path=='__watching__':self._progress_refresh_generation=token
+                else:self._catalog_refresh_generation=token
+                if path=='__prime_watchlist__':self.setProperty('SectionNotice','Refreshing Watchlist…')
                 self.performance({'event':'navigation_preload_bound','stage':'first_cards',
                     'generation':token,'cards':len(self.rows),
+                    'cache_age_seconds':prefetched.get('_cache_age_seconds'),'fresh_refresh_pending':True,
                     'since_navigation_ms':round((monotonic()-self._navigation_started)*1000),'result':'success'})
             if path in ('__watching__','__prime_watchlist__'):
                 loader=self.loader
@@ -1269,7 +1456,28 @@ class AuroraHome(xbmcgui.WindowXML):
                     'catalog_worker_bypassed':True,'fresh_required':True,'result':'started'})
                 future.add_done_callback(lambda result:self._personal_ready(token,path,loader,result))
                 return
+            if prefetched:
+                future=self.loader.request(path,refresh=True)
+                future.add_done_callback(lambda result:self._cached_refresh_ready(token,path,result))
+                return
         self.jobs.put((token, path, query, selection))
+
+    def _cached_refresh_ready(self,token,path,future):
+        try:
+            packet=future.result()
+            if self.stop.is_set() or token!=self.generation:return
+            if packet is None:raise RuntimeError('Catalog refresh returned no result')
+            self._publish(token,packet)
+            self.performance({'event':'cached_catalog_refresh_finished','stage':'background_refresh',
+                'generation':token,'cards':len(self.rows),'result':'success'})
+        except Exception as error:
+            self.performance({'event':'cached_catalog_refresh_failed','stage':'background_refresh',
+                'generation':token,'exception':exception_details(error),'result':'failure'})
+            if token==self.generation and not self.stop.is_set():
+                self.setProperty('SectionNotice','These titles could not be refreshed. Reopen the category to retry.')
+        finally:
+            with self.lock:
+                if token==self.generation:self.busy=False
 
     def _personal_ready(self,token,path,loader,future,page_path=None,visited=()):
         page_path=page_path or path;continued=False
@@ -1278,9 +1486,15 @@ class AuroraHome(xbmcgui.WindowXML):
                 self.performance({'event':'personal_result_discarded','stage':'direct_personal_request',
                     'generation':token,'reason':'section_changed','result':'cancelled'});return
             packet=future.result()
+            if packet is None and path=='__watching__':
+                self.performance({'event':'personal_result_discarded','stage':'direct_personal_request',
+                    'generation':token,'reason':'history_observation_invalidated','result':'cancelled'})
+                return
             if packet is None:raise RuntimeError('The personal list ended without a provider result')
-            self._publish(token,packet)
-            if (path=='__watching__' or not self.rows) and packet.get('next'):
+            deferred_watchlist=(path=='__prime_watchlist__' and bool(self.rows) and not packet.get('rows')
+                and packet.get('next') and not packet.get('empty_confirmed'))
+            if not deferred_watchlist:self._publish(token,packet)
+            if (path=='__watching__' or not self.rows or deferred_watchlist) and packet.get('next'):
                 next_page=packet['next']
                 if next_page in visited or next_page==page_path or len(visited)>=99:
                     raise RuntimeError('The In Progress continuation repeated or exceeded its page limit')
@@ -1300,6 +1514,9 @@ class AuroraHome(xbmcgui.WindowXML):
                 'page_number':len(visited)+1,'history_complete':path=='__watching__' and not continued,
                 'since_navigation_ms':round((monotonic()-self._navigation_started)*1000),
                 'result':'partial' if continued or packet.get('pagination_unavailable') else 'success'})
+        except CancelledError:
+            self.performance({'event':'personal_result_discarded','stage':'direct_personal_request',
+                'generation':token,'reason':'history_request_cancelled','result':'cancelled'})
         except Exception as error:
             self.performance({'event':'personal_request_failed','stage':'direct_personal_request',
                 'generation':token,'page_number':len(visited)+1,'cards_retained':len(self.rows),
@@ -1381,7 +1598,11 @@ class AuroraHome(xbmcgui.WindowXML):
         return fresh
 
     def _publish(self, token, packet):
-        if self._progress_refresh_generation==token and self.path=='__watching__':
+        if not self._watchlist_packet_current(packet):return
+        if getattr(self,'_catalog_refresh_generation',None)==token and not packet.get('_cache_preview'):
+            self._publish_progress_refresh(token,packet,kind='watchlist' if self.path=='__prime_watchlist__' else 'catalog')
+            return
+        if self._progress_refresh_generation==token and self.path=='__watching__' and not packet.get('_cache_preview'):
             self._publish_progress_refresh(token,packet)
             return
         started = monotonic()
@@ -1465,7 +1686,8 @@ class AuroraHome(xbmcgui.WindowXML):
             if pending and pending['generation']==token:pending['received']=True
             self._select_progress_return()
 
-    def _publish_progress_refresh(self,token,packet):
+    def _publish_progress_refresh(self,token,packet,kind='progress'):
+        if not self._watchlist_packet_current(packet):return
         from .account_state import current_account
         if self.account_generation is not None and not current_account(self.g.DATA_PATH,self.account_generation):return
         started=monotonic()
@@ -1473,14 +1695,37 @@ class AuroraHome(xbmcgui.WindowXML):
             if token!=self.generation or self.stop.is_set():return
             selected=self._selected_index();focus=self.getFocusId()
             selected_url=self.rows[selected].get('url') if selected<len(self.rows) else None
-            rows=[];seen=set()
+            rows=[];seen=set();previous={row.get('url'):row for row in self.rows}
+            metadata_retained=0
             for row in packet.get('rows') or []:
                 if _top_selector_row(self.g.pluginid,row) or row.get('url') in seen:continue
+                if kind!='progress':
+                    # A listing can be thinner than its earlier title detail.
+                    # Retain presentation fields only, never access/progress
+                    # evidence or membership omitted by a confirmed response.
+                    info=dict(row.get('info') or {})
+                    saved=self.detail_cache.get(_detail_path(self.g.pluginid,row)) or {}
+                    for source in ((saved.get('info') or {}),(previous.get(row.get('url'),{}).get('info') or {})):
+                        for field in _DETAIL_KEYS:
+                            if info.get(field) in (None,'',[],{}) and source.get(field) not in (None,'',[],{}):
+                                info[field]=source[field];metadata_retained+=1
+                    row=dict(row,info=info)
                 seen.add(row.get('url'));rows.append(row)
+            if kind=='watchlist' and packet.get('pagination_unavailable'):
+                # An incomplete response cannot prove that other cached titles
+                # were removed. Retain them with the existing partial notice.
+                rows.extend(row for row in self.rows if row.get('url') not in seen)
             keys=[row.get('url') for row in self.rows];items=list(self.items)
-            inserted=removed=moved=0;fresh_artwork=set()
+            inserted=removed=moved=unchanged=0;fresh_artwork=set()
             for index,row in enumerate(rows):
                 key=row.get('url')
+                if key in keys and row==previous.get(key):
+                    old=keys.index(key);existing=items[old]
+                    if old!=index:
+                        self.removeItem(old);self.addItem(existing,index)
+                        keys.pop(old);items.pop(old);keys.insert(index,key);items.insert(index,existing);moved+=1
+                    unchanged+=1
+                    continue
                 item=_item(row,self.title_cache.get((row.get('title') or '').upper(),''),self.image_cache,self.performance)
                 fresh_artwork.update(self._note_artwork(row.get('info') or {}))
                 if row.get('identity') and row.get('detail_url'):
@@ -1488,14 +1733,17 @@ class AuroraHome(xbmcgui.WindowXML):
                 if key in keys:
                     old=keys.index(key);existing=items[old]
                     existing.setLabel(item.getLabel())
-                    for prop in ('Meta','CardMeta','Watched','ViewingLabel','ProgressLabel','Plot','Year','Runtime','Rating','Genre','MediaType','Id','Identity','TitleArt'):
+                    for prop in ('Meta','CardMeta','Watched','ViewingLabel','ProgressLabel','Plot','Year','Runtime','Rating','Genre','MediaType','Id','Identity','TitleArt','HeroSource'):
                         existing.setProperty(prop,item.getProperty(prop))
                     values=row.get('info') or {};known_total=duration_seconds(values);total=known_total or 100
                     position=position_seconds(values) if known_total else _progress(values)
-                    try:existing.getVideoInfoTag().setResumePoint(position if position is not None else total*_progress(values)/100,total)
+                    try:
+                        tag=existing.getVideoInfoTag();watched=viewing_label(values)=='Watched'
+                        tag.setResumePoint(0 if watched else position if position is not None else total*_progress(values)/100,total)
+                        if hasattr(tag,'setPlaycount') and ('playcount' in values or values.get('watch_state')):tag.setPlaycount(1 if watched else 0)
                     except Exception as error:self.performance({'event':'progress_indicator_update_failed','stage':'in_place_refresh',
                         'exception':exception_details(error),'result':'failure'})
-                    existing.setArt({name:item.getArt(name) for name in ('thumb','landscape','poster','icon','fanart') if item.getArt(name)})
+                    existing.setArt({name:item.getArt(name) for name in ('thumb','landscape','poster','icon','fanart','hero') if item.getArt(name)})
                     if old!=index:
                         self.removeItem(old);self.addItem(existing,index)
                         keys.pop(old);items.pop(old);keys.insert(index,key);items.insert(index,existing);moved+=1
@@ -1511,15 +1759,21 @@ class AuroraHome(xbmcgui.WindowXML):
                         output.write(''.join(dumps(value)+'\n' for value in fresh_artwork))
                 try:persist_if_current(self.g.DATA_PATH,self.account_generation,track)
                 except OSError as error:self.performance({'event':'artwork_tracking_failed','exception':exception_details(error),'result':'failure'})
-            self._progress_refresh_generation=None;self._replace_rail=False
+            self._progress_refresh_generation=None;self._catalog_refresh_generation=None;self._replace_rail=False
             if rows:self.setCurrentListPosition(next((i for i,row in enumerate(rows) if row.get('url')==selected_url),min(selected,len(rows)-1)))
-            if focus==200 and not rows:self.setFocusId(309)
+            if focus==200 and not rows:self.setFocusId(self._menu_control())
             self.setProperty('ShowSplash','');self.setProperty('ProgressRefreshing','')
+            if kind!='progress':
+                self._personal_pagination_unavailable=bool(packet.get('pagination_unavailable'))
+                self.setProperty('SectionNotice',packet.get('notice') or '')
             pending=self._pending_progress_return
             if pending and pending['generation']==token:pending['received']=True
-        self._select_progress_return()
-        self.performance({'event':'progress_reconciled_in_place','generation':token,'cards':len(rows),
+        if kind=='progress':self._select_progress_return()
+        self.performance({'event':kind+'_reconciled_in_place','generation':token,'cards':len(rows),
             'inserted':inserted,'removed':removed,'moved':moved,'clear_list_called':False,
+            'unchanged_native_items_retained':unchanged,'missing_presentation_fields_retained':metadata_retained,
+            'cards_with_artwork':sum(bool(_rail_art(row.get('info') or {})) for row in rows),
+            'cards_with_descriptions':sum(bool((row.get('info') or {}).get('plot')) for row in rows),
             'elapsed_ms':round((monotonic()-started)*1000),'result':'success'})
 
     def _work(self):
@@ -1546,6 +1800,8 @@ class AuroraHome(xbmcgui.WindowXML):
             self.stop.set()
         finally:
             self.stop.set()
+            for bridge in (self.bridge,self.metadata_bridge):
+                if bridge is not None:bridge.close()
             if self.genre_backdrops is not None:self.genre_backdrops.close()
             if self.loader is not None:
                 self.loader.close()
@@ -1701,9 +1957,14 @@ class AuroraHome(xbmcgui.WindowXML):
 
     def _season_properties(self):
         context = self.series_context or {}
-        self.setProperty('SeasonLabel', clean(context.get('season_label') or ''))
-        self.setProperty('SeasonSwitchable', 'true' if context.get('view')=='episodes'
-            and context.get('season_label') and len(context.get('seasons') or []) > 1 else '')
+        switchable=context.get('view')=='episodes' and len(context.get('seasons') or []) > 1
+        self.setProperty('SeasonLabel', 'Change season' if switchable else '')
+        self.setProperty('SeasonSwitchable', 'true' if switchable else '')
+        if context:
+            self.setProperty('Section','')
+            self.performance({'event':'series_heading_presentation','stage':'series_cards',
+                'view':context.get('view'),'redundant_heading_hidden':True,
+                'season_picker_available':bool(switchable),'result':'success'})
 
     def _open_series(self, row):
         path = _browse_path(self.g.pluginid, row.get('url'))
@@ -1744,8 +2005,7 @@ class AuroraHome(xbmcgui.WindowXML):
         season_source='prepared_title' if prepared and prepared.get('seasons') else 'shared_title_request'
         if prepared and prepared.get('seasons'):packet=deepcopy(prepared)
         elif season_view:packet=self._fetch_detail(path)
-        else:packet=(self._read_tv_detail(path, token) if context.get('watching_only') or continuation and continuation[1] == 'tv_detail'
-                    else self._fetch_detail(path))
+        else:packet=self._read_tv_detail(path, token)
         if packet is None and not self.stop.is_set() and token == self.generation:
             packet = self._read_tv_detail(path, token)
         if packet in (None, 'wait') or token != self.generation or self.stop.is_set():
@@ -1766,7 +2026,9 @@ class AuroraHome(xbmcgui.WindowXML):
                 raise RuntimeError('Amazon did not return season links for this show. Open Diagnostics.')
             rows=[]
             for season in seasons:
-                info=dict(packet.get('info') or {})
+                # A selected season's artwork/year/watch state cannot describe
+                # every sibling. Missing own art is fetched by title read-ahead.
+                info={k:v for k,v in (packet.get('info') or {}).items() if k in ('genre','genres','mpaa','rating')}
                 info.update({k:v for k,v in (season.get('info') or {}).items() if v not in (None,'',[],{})})
                 info['mediatype']='season'
                 rows.append(dict(season,info=info,video=False,season_choice=True,watching_only=context.get('watching_only',False)))
@@ -1776,6 +2038,8 @@ class AuroraHome(xbmcgui.WindowXML):
                 self.series_context=context;self._season_properties()
             self.performance({'event':'series_seasons_published','stage':'season_listing','season_count':len(rows),
                 'request_id':context.get('season_request_id'),'source':season_source,'season_metadata_only':True,
+                'season_owned_artwork':sum(bool((r.get('info') or {}).get('fanart') or _rail_art(r.get('info') or {})) for r in rows),
+                'parent_artwork_copied_to_siblings':False,
                 'click_to_seasons_ms':round((monotonic()-context.get('season_selection_started',monotonic()))*1000),
                 'automatic_episode_selection':False,'result':'success'})
             return dict(packet,rows=rows,next=None)
@@ -1801,7 +2065,7 @@ class AuroraHome(xbmcgui.WindowXML):
                                       for row in present_episodes))
             current_season = chosen.get('identity') == packet.get('selected_id')
             if (not present_episodes or not already_listed and not current_season) and season_path != path:
-                packet = self._read_tv_detail(season_path,token) if context.get('watching_only') else self._fetch_detail(season_path)
+                packet = self._read_tv_detail(season_path,token)
                 if packet is None and not self.stop.is_set() and token == self.generation:
                     packet = self._read_tv_detail(season_path, token)
                 if packet in (None, 'wait') or token != self.generation or self.stop.is_set():
@@ -1826,25 +2090,11 @@ class AuroraHome(xbmcgui.WindowXML):
         if token != self.generation or self.stop.is_set():
             return None
         if context.get('watching_only'):
-            from .watch_home import complete
-            before = len(episodes)
-            episodes = [row for row in episodes if not complete(row.get('info') or {})]
-            self.performance({'event':'home_episodes_filtered','stage':'series_navigation',
-                'source_episodes':before,'unfinished_episodes':len(episodes),'result':'success'})
-            packet = dict(packet,rows=episodes)
-            if not episodes:
-                current_number = context.get('requested_season')
-                next_season = next((row for row in seasons if current_number is not None
-                    and _season_number(row) > float(current_number) and _season_number(row) < 1 << 20),None)
-                if next_season is not None:
-                    next_path = _browse_path(self.g.pluginid,next_season['url'])
-                    if next_path and next_path != path:
-                        context['requested_path'] = next_path
-                        context['requested_season'] = (next_season.get('info') or {}).get('season')
-                        with self.lock:
-                            if token!=self.generation or self.stop.is_set():return None
-                            self.series_context = context
-                        return self._episode_listing(next_path,token)
+            self.performance({'event':'home_episode_states_preserved','stage':'series_navigation',
+                'source_episodes':len(episodes),'completed_episodes_hidden':0,
+                'watched_episodes':sum(viewing_label(r.get('info') or {})=='Watched' for r in episodes),
+                'in_progress_episodes':sum((r.get('info') or {}).get('watch_state')=='in_progress' for r in episodes),
+                'result':'success'})
         if episodes:
             episodes.sort(key=_episode_order)
             if not context.get('season_label'):
@@ -1906,7 +2156,9 @@ class AuroraHome(xbmcgui.WindowXML):
                 'exception':exception_details(error),'result':'failure'})
             if xbmc.getCondVisibility('Window.IsVisible(fullscreenvideo)'):
                 self.stop.wait(0.2);continue
-            self._report_display_text()
+            try:self._report_display_text()
+            except Exception as error:self.performance({'event':'display_text_reporting_failed','stage':'visual_worker',
+                'exception':exception_details(error),'result':'failure'})
             try:self._prepare_catalog_preload()
             except Exception as error:self.performance({'event':'catalog_visual_preload_failed','stage':'preload_artwork',
                 'exception':exception_details(error),'result':'failure'})
@@ -1988,7 +2240,7 @@ class AuroraHome(xbmcgui.WindowXML):
             self.stop.wait(0.1)
 
     def _catalog_preload_ready(self,path,packet):
-        if self.stop.is_set() or path=='__watching__' or not packet.get('rows'):return
+        if self.stop.is_set() or not packet.get('rows'):return
         try:self.preloaded_catalogs.put_nowait((path,packet))
         except Full:
             self.performance({'event':'catalog_visual_preload_skipped','stage':'preload_artwork',
@@ -2003,6 +2255,8 @@ class AuroraHome(xbmcgui.WindowXML):
             info=row.get('info') or {};fresh.update(self._note_artwork(info))
             urls.append(_fit_art(_rail_art(info),_CARD_ART))
             if index<2:urls.append(_hero_art(info))
+        if path.startswith('__recent__/') and rows:
+            self._recent_tile_backdrop(path,rows[0].get('info') or {})
         if fresh:
             from .account_state import persist_if_current
             def track():
@@ -2043,7 +2297,7 @@ class AuroraHome(xbmcgui.WindowXML):
         gallery,cache=self.genre_backdrops,self.genre_image_cache
         if gallery is None or cache is None:return
         if self._genre_discovery=='failed' and self._startup is None and monotonic()>=getattr(self,'_genre_retry_at',0):
-            self._genre_retry_at=monotonic()+60;self._genre_discovery='pending'
+            self._genre_retry_at=monotonic()+15;self._genre_discovery='pending'
             self.genre_requested.add('movies');self.genre_jobs.put('movies')
             self.performance({'event':'background_genre_discovery_retry','stage':'genre_grid','result':'retrying'})
         with self.lock:rows=list(self.genre_cache.get('movies',[]))
@@ -2065,14 +2319,16 @@ class AuroraHome(xbmcgui.WindowXML):
                 self._track_tile_art(image);self._track_tile_art(local)
 
     def _advance_startup(self):
-        if self.stop.is_set():return
-        startup=self._startup
-        if startup is None and not self.getProperty('ArtworkRecovery'):return
-        now=monotonic();elapsed=now-startup['started'] if startup else 0
+        """Observe artwork readiness after the interface is already usable."""
+        if self.stop.is_set() or not self.getProperty('ArtworkRecovery'):return
+        observation=getattr(self,'_artwork_observation',None)
+        if observation is None:
+            observation={'started':monotonic(),'signature':None};self._artwork_observation=observation
         required=ready=pending=unavailable=0;images=[]
         gallery,cache=self.genre_backdrops,self.genre_image_cache
         if gallery is not None and cache is not None:
-            for row in self.genre_cache.get('movies',[])[:4]:
+            with self.lock:rows=list(self.genre_cache.get('movies',[])[:4])
+            for row in rows:
                 required+=1;address=row['address'];image=gallery.image('movies',address)
                 status=gallery.state('movies',address)
                 if image:
@@ -2083,54 +2339,19 @@ class AuroraHome(xbmcgui.WindowXML):
                 else:unavailable+=1
                 images.append(dict(status,genre=row['title'],genre_address=route(address),image_address=route(image) if image else None))
         else:pending=1
-        complete=required>0 and pending==0 and unavailable==0
-        if startup is None:
-            if complete:
-                self.setProperty('ArtworkRecovery','')
-                if self.getProperty('GenreMessage')=='Some Prime Video artwork is not available yet. You can browse while it retries.':self.setProperty('GenreMessage','')
-            return
         signature=(self._genre_discovery,required,ready,pending,unavailable)
-        if signature!=startup['signature']:
-            startup['signature']=signature
-            self.performance({'event':'startup_artwork_progress','stage':'startup_preload','discovery':signature[0],
-                'section':'movies','target_images':4,'visible_images_required':required,'visible_images_ready':ready,
+        if signature!=observation['signature']:
+            observation['signature']=signature
+            self.performance({'event':'startup_artwork_progress','stage':'background_artwork',
+                'discovery':signature[0],'section':'movies','target_images':4,
+                'visible_images_required':required,'visible_images_ready':ready,
                 'pending':pending,'unavailable':unavailable,'images':images,
-                'elapsed_ms':round(elapsed*1000),'result':'preparing'})
-        if self._genre_discovery=='failed' and elapsed<45 and startup.get('discovery_retries',0)<2:
-            if now>=startup.get('retry_at',0):
-                startup['discovery_retries']=startup.get('discovery_retries',0)+1;startup['retry_at']=now+5
-                self._genre_discovery='pending';self.genre_requested.add('movies');self.genre_jobs.put('movies')
-                self.performance({'event':'startup_discovery_retried','stage':'startup_preload',
-                    'artwork_attempt':startup['discovery_retries']+1,'elapsed_ms':round(elapsed*1000),'result':'retrying'})
-        if complete and startup['bound_at'] is None:startup['bound_at']=now
-        if not complete:startup['bound_at']=None
-        settled=complete and now-startup['bound_at']>=.2
-        if elapsed<3 or not settled and elapsed<45:return
-        if self._startup is not startup:return
-        if not settled:
-            try:
-                available=[i for i,row in enumerate(self._genre_rows)
-                    if self._tile_items.get(row['path']) is not None and self._tile_items[row['path']].getProperty('TileArt')]
-                if available:
-                    listing=self.getControl(410);selected=listing.getSelectedPosition()
-                    if selected not in available:listing.selectItem(available[0])
-            except Exception as error:self.performance({'event':'startup_recovery_selection_failed','stage':'startup_preload',
-                'exception':exception_details(error),'result':'failure'})
-            self.setProperty('ArtworkRecovery','1')
-            self.setProperty('GenreMessage','Some Prime Video artwork is not available yet. You can browse while it retries.')
-            self.performance({'event':'startup_artwork_recovery','stage':'startup_preload',
-                'elapsed_ms':round(elapsed*1000),'visible_images_required':required,'visible_images_ready':ready,
-                'pending':pending,'unavailable':unavailable,'images':images,'discovery':self._genre_discovery,
-                'navigation_unblocked':True,'metadata_retries_continue':True,'result':'partial' if ready else 'unavailable'})
-        self._startup=None;self.setProperty('StartupSplash','');self.setProperty('StartupNotice','')
-        try:self.setFocusId(301)
-        except Exception as error:self.performance({'event':'startup_focus_failed','stage':'startup_preload',
-            'exception':exception_details(error),'result':'failure'})
-        self.performance({'event':'startup_splash_released','stage':'startup_preload','elapsed_ms':round(elapsed*1000),
-            'visible_images_required':required,'visible_images_ready':ready,'unavailable':unavailable,
-            'pending':pending,'minimum_display_seconds':3,'maximum_artwork_wait_seconds':45,
-            'backgrounds_bundled':False,'background_preload_continues':True,'selected_control':self.getFocusId(),
-            'result':'success' if settled else 'partial' if ready else 'unavailable'})
+                'elapsed_ms':round((monotonic()-observation['started'])*1000),
+                'navigation_blocked':False,'result':'success' if required and ready==required else 'preparing'})
+        if required and ready==required:
+            self.setProperty('ArtworkRecovery','')
+            if self.getProperty('GenreMessage')=='Some Prime Video artwork is not available yet. You can browse while it retries.':
+                self.setProperty('GenreMessage','')
 
     def _detail_loop(self):
         while not self.stop.is_set():
@@ -2176,7 +2397,7 @@ class AuroraHome(xbmcgui.WindowXML):
             if self.genre_owner in (301,302) and self.loader is not None:
                 section='movies' if self.genre_owner==301 else 'tv'
                 focused=self.loader.focus_path or ''
-                preload=focused if focused.startswith('__genre__/'+section+'/') else '__prime_'+section+'__'
+                preload=focused if focused.startswith(('__genre__/'+section+'/','__recent__/'+section)) else '__prime_'+section+'__'
                 packet=self.loader.peek(preload) or {}
                 candidates=list(enumerate((packet.get('rows') or [])[:3]))
                 for _,row in candidates:
@@ -2201,7 +2422,9 @@ class AuroraHome(xbmcgui.WindowXML):
             known=(cached or {}).get('info') or {}
             want_plot=not _plain(row_info.get('plot') or known.get('plot') or '')
             want_art=nearby and not (row_info.get('fanart') or known.get('fanart')) and (cached or {}).get('packet') is None
-            if not want_plot and not want_art:
+            want_progress=bool(row.get('watching_only') and needs_progress(row_info)
+                and (cached or {}).get('progress_generation')!=generation)
+            if not want_plot and not want_art and not want_progress:
                 if cached and (generation,path) not in self._painted_details:self._paint_cached(path)
                 continue
             saved = self.description_cache.load(path) if self.description_cache is not None else None
@@ -2215,16 +2438,17 @@ class AuroraHome(xbmcgui.WindowXML):
                 known=cached.get('info') or {}
                 want_plot=not _plain(row_info.get('plot') or known.get('plot') or '')
                 want_art=nearby and not (row_info.get('fanart') or known.get('fanart')) and cached.get('packet') is None
-                if not want_plot and not want_art:continue
+                if not want_plot and not want_art and not want_progress:continue
             if monotonic()-self.description_attempts.get(path,float('-inf'))<30:continue
             if not self.detail_jobs.empty():return
             self.description_attempts[path]=monotonic()
             started = monotonic()
             self.performance({'event': 'description_prefetch_started', 'stage': 'detail_metadata',
                               'generation': generation, 'index': index, 'offset': index - selected,
-                              'description_requested':want_plot,'backdrop_requested':want_art})
+                              'description_requested':want_plot,'backdrop_requested':want_art,
+                              'progress_requested':want_progress})
             try:
-                self._enrich(path, description=want_plot,artwork=want_art)
+                self._enrich(path, description=want_plot,artwork=want_art,progress=want_progress)
                 info = (self.detail_cache.get(path) or {}).get('info') or {}
                 available = bool(_plain(info.get('plot') or ''))
                 backdrop = bool(info.get('fanart'))
@@ -2301,12 +2525,17 @@ class AuroraHome(xbmcgui.WindowXML):
         if self.detail_jobs.empty():
             self._enrich(path,artwork=not bool((row.get('info') or {}).get('fanart')))
 
-    def _enrich(self, path, description=False,artwork=False):
+    def _enrich(self, path, description=False,artwork=False,progress=False):
         if self.stop.is_set():
             return
         cached = self.detail_cache.get(path)
+        generation=self.generation
+        if progress and cached and cached.get('progress_generation')!=generation:
+            # Reuse descriptions/art, but never last visit's missing watch times.
+            cached.pop('packet',None)
         if (cached and cached.get('how') != 'error' and (not description or (cached.get('info') or {}).get('plot'))
-                and (not artwork or (cached.get('info') or {}).get('fanart') or cached.get('packet') is not None)):
+                and (not artwork or (cached.get('info') or {}).get('fanart') or cached.get('packet') is not None)
+                and (not progress or cached.get('packet') is not None)):
             self._paint_cached(path)
             return
         packet = self._fetch_detail(path,background=True)
@@ -2318,6 +2547,7 @@ class AuroraHome(xbmcgui.WindowXML):
             return
         playable, how = choose_playback(packet.get('rows'), _kind(packet.get('info')), packet.get('selected_id'))
         self._remember(path, playable, how if playable is not None else 'metadata', packet)
+        if progress and path in self.detail_cache:self.detail_cache[path]['progress_generation']=generation
 
     def _sync_detail_routes(self,bridge):
         with self.lock:
@@ -2440,7 +2670,7 @@ class AuroraHome(xbmcgui.WindowXML):
                 if info.get(key) in (None, '', [], {}):
                     info[key] = value
         self.detail_cache[path] = {'playable': playable, 'how': how, 'info': info,
-                                   'packet': deepcopy(packet)}
+                                   'packet': deepcopy(packet),'progress_generation':self.generation}
         if self.description_cache is not None:
             self.description_cache.save(path, info)
         xbmc.log('[Prime Scene] Playback choice for %s: %s' % (path, how), xbmc.LOGINFO)
@@ -2451,8 +2681,14 @@ class AuroraHome(xbmcgui.WindowXML):
         if not cached:
             return
         info = cached.get('info') or {}
-        if not info:
+        if not info and not cached.get('packet'):
             return
+        if self.genre_owner in (301,302) and self.loader is not None:
+            focused=self.loader.focus_path or ''
+            if focused.startswith('__recent__/'):
+                leading=((self.loader.peek(focused) or {}).get('rows') or [])[:1]
+                if leading and _detail_path(self.g.pluginid,leading[0])==path:
+                    self._recent_tile_backdrop(focused,info)
         self._painted_details.add((self.generation, path))
         with self.lock:
             matches = [(index, dict(row)) for index, row in enumerate(self.rows)
@@ -2460,10 +2696,18 @@ class AuroraHome(xbmcgui.WindowXML):
         for index, row in matches:
             current = dict(row.get('info') or {})
             for key, value in info.items():
+                if row.get('watching_only'):
+                    from .watch_home import PROGRESS_FIELDS
+                    if key in PROGRESS_FIELDS+('duration','runtime','progress_identity'):continue
                 if value not in (None, '', [], {}) and (current.get(key) in (None, '', [], {})
                         or key == 'mediatype' and _kind(current) == 'storefront'
                         or key == 'plot' and len(_plain(str(value))) > len(_plain(str(current.get(key) or '')))):
                     current[key] = value
+            if row.get('watching_only') and cached.get('progress_generation')==self.generation:
+                current,binding=enrich_progress(current,(cached.get('packet') or {}).get('rows'))
+                self.performance(dict(binding,event='progress_timing_bound',stage='detail_progress_binding',
+                    index=index,kind=_kind(current),position_available=position_seconds(current) is not None,
+                    duration_available=bool(duration_seconds(current)),labels_ready=bool(progress_label(current))))
             with self.lock:
                 if index < len(self.rows) and _detail_path(self.g.pluginid, self.rows[index]) == path:
                     self.rows[index]['info'] = dict(current)
@@ -2475,6 +2719,17 @@ class AuroraHome(xbmcgui.WindowXML):
             item.setProperty('CardMeta',refreshed.getProperty('CardMeta'))
             item.setProperty('ViewingLabel',refreshed.getProperty('ViewingLabel'))
             item.setProperty('ProgressLabel',refreshed.getProperty('ProgressLabel'))
+            item.setProperty('Watched',refreshed.getProperty('Watched'))
+            try:
+                tag=item.getVideoInfoTag();watched=viewing_label(current)=='Watched'
+                if hasattr(tag,'setPlaycount') and ('playcount' in current or current.get('watch_state')):
+                    tag.setPlaycount(1 if watched else 0)
+                total=duration_seconds(current);position=position_seconds(current)
+                if total and position is not None and hasattr(tag,'setResumePoint'):
+                    tag.setResumePoint(0 if watched else position,total)
+            except Exception as error:
+                self.performance({'event':'progress_tag_update_failed','stage':'detail_progress_binding',
+                    'index':index,'exception':exception_details(error),'result':'failure'})
             item.setProperty('Meta', _meta(painted))
             item.setProperty('Plot', _plain(current.get('plot') or ''))
             item.setProperty('Year', _year_label(current))
@@ -2564,6 +2819,7 @@ class AuroraHome(xbmcgui.WindowXML):
         self._focus_first_card()
 
     def _show_search(self):
+        self._back_menu_ready=False
         self.setProperty('NavigationBackdrop','')
         if self.path=='search' and self.query is None and self.genre_owner is None:return
         if self.account_name is not None and not self.account_name():return
@@ -2587,6 +2843,7 @@ class AuroraHome(xbmcgui.WindowXML):
             'generation':self.generation,'old_section_cards_retained':False,'result':'success'})
 
     def _activate_section(self,control_id,focus_cards=False):
+        if focus_cards:self._back_menu_ready=False
         if control_id in (301,302,303):
             self._show_genres(control_id,focus_grid=focus_cards)
             return
@@ -2601,6 +2858,7 @@ class AuroraHome(xbmcgui.WindowXML):
         if focus_cards:self._focus_first_card()
 
     def _show_genres(self,owner,focus_grid=True):
+        self._back_menu_ready=False
         self.setProperty('GenreEntryFocus','1')
         self._cancel_genre_selection('menu_selected')
         self.setProperty('NavigationBackdrop','')
@@ -2646,11 +2904,12 @@ class AuroraHome(xbmcgui.WindowXML):
         from .genre_type import assets as genre_type
         with self.lock:
             if self.genre_owner!={'movies':301,'tv':302,'extras':303}[section]:return
-            listing=self._browse_list();selected=max(0,listing.getSelectedPosition())
-            title=self._genre_rows[selected]['title'] if selected<len(self._genre_rows) else None
+            previous_section=self._genre_section;section_changed=previous_section!=section
+            listing=self._browse_list();selected=0 if section_changed else max(0,listing.getSelectedPosition())
+            title=self._genre_rows[selected]['title'] if not section_changed and selected<len(self._genre_rows) else None
             rows=extras(self.service_rows) if section=='extras' else genres(section,self.genre_cache.get(section,[]))
-            if rows==self._genre_rows:return
-            if self._tile_items and [row['title'] for row in rows]==[row['title'] for row in self._genre_rows]:
+            if not section_changed and rows==self._genre_rows:return
+            if not section_changed and self._tile_items and [row['title'] for row in rows]==[row['title'] for row in self._genre_rows]:
                 previous=self._tile_items
                 self._tile_items={row['path']:previous[old['path']] for old,row in zip(self._genre_rows,rows)}
                 for row in rows:self._tile_items[row['path']].setProperty('GridLabel',clean(row.get('grid_label') or ''))
@@ -2658,7 +2917,7 @@ class AuroraHome(xbmcgui.WindowXML):
                 self.performance({'event':'browse_grid_metadata_updated','section':section,'tiles':len(rows),
                     'native_list_reset':False,'result':'success'})
                 return
-            self._genre_rows=rows
+            self._genre_rows=rows;self._genre_section=section
             selected=next((i for i,row in enumerate(rows) if row['title']==title),0)
             items=[];self._tile_items={}
             for row in rows:
@@ -2685,6 +2944,8 @@ class AuroraHome(xbmcgui.WindowXML):
                 self._tile_items[row['path']]=item
             listing.reset();listing.addItems(items);listing.selectItem(selected)
             self.performance({'event':'browse_grid_updated','section':section,'tiles':len(rows),
+                'previous_section':previous_section,'section_changed':section_changed,'selected_index':selected,
+                'cross_section_selection_reused':False,'cross_section_items_reused':False,
                 'selection_preserved':bool(title and rows[selected]['title']==title),'result':'success'})
 
     def _browse_control_id(self):
@@ -2822,6 +3083,14 @@ class AuroraHome(xbmcgui.WindowXML):
         try:persist_if_current(self.g.DATA_PATH,self.account_generation,write)
         except OSError as error:self.performance({'event':'tile_artwork_tracking_failed','stage':'tile_artwork','exception':exception_details(error),'result':'failure'})
 
+    def _recent_tile_backdrop(self,path,info):
+        # Use the actual leading recent title's original backdrop. The focused
+        # catalog preload already fetched its metadata; no extra discovery call.
+        original=source_image(info.get('fanart') or '')
+        if not original or self.genre_image_cache is None:return
+        self._tile_art[path]=original;self._track_tile_art(original)
+        self.genre_image_cache.warm([original],priority=True)
+
     def _refresh_tile_art(self):
         loader=self.loader
         if loader is None or not loader.current():return
@@ -2880,7 +3149,8 @@ class AuroraHome(xbmcgui.WindowXML):
                 if gallery is None or cache is None or item is None:continue
                 section='movies' if owner==301 else 'tv'
                 address=row.get('address') or row['path']
-                artwork=gallery.image(section,address) if address else ''
+                artwork=(self._tile_art.get(path,'') if path.startswith('__recent__/') else
+                    gallery.image(section,address) if address else '')
                 if not artwork:continue
                 original=source_image(artwork);local=cache.local(original)
                 if local==original:continue
@@ -2940,6 +3210,8 @@ class AuroraHome(xbmcgui.WindowXML):
                     'exception':exception_details(error),'result':'failure'})
 
     def onClick(self, control_id):
+        if control_id==_ACCOUNT_READY_CONTROL:
+            self._refresh_account_interface('account_notification');return
         if self.getProperty('StartupSplash'):return
         primary = {309: '__watching__', 301: '__prime_movies__', 302: '__prime_tv__',
                    303: '__extras__', 308: '__prime_watchlist__'}
@@ -2954,31 +3226,15 @@ class AuroraHome(xbmcgui.WindowXML):
             self._choose_season()
         elif control_id == 305:
             self.g.addon.openSettings()
-            self.update_account_button()
-            if self.account_name is not None and not self.account_name():
-                self.pause_catalog()
-                self.stop = Event()
-                self.show_signed_out()
-            elif self.account_generation is not None:
-                from .account_state import current_account
-                if not current_account(self.g.DATA_PATH, self.account_generation):
-                    self.pause_catalog()
-                    self.stop = Event()
-                    self._initialize_controls()
+            self._refresh_account_interface('settings_closed')
         elif control_id == 306 and self.account_action is not None:
-            changed = False
             try:
-                changed = self.account_action(self.pause_catalog)
+                self.account_action(self.pause_catalog)
             except Exception as error:
                 self.g.dialog.ok('Smooth Prime', str(error) if isinstance(error, RuntimeError)
                                  else 'Account controls could not finish (' + type(error).__name__ + ').')
             finally:
-                self.stop = Event()
-                self.update_account_button()
-                if self.account_name and self.account_name() and (changed or self.worker is None):
-                    self._initialize_controls()
-                elif self.account_name is not None and not self.account_name():
-                    self.show_signed_out()
+                self._refresh_account_interface('account_action')
         elif control_id == 200:
             row = self._selected_row()
             if row:self._activate_row(row,self._capture_playback_origin())
@@ -3004,6 +3260,7 @@ class AuroraHome(xbmcgui.WindowXML):
         self._cancel_genre_selection('interface_closed')
         self.performance({'event':'interface_exit_requested','stage':'user_back',
             'reason':reason,'signed_out_view':self._signed_out_view,
+            'focused_control':self.getFocusId(),'history_depth':len(self.history),'menu_back_ready':self._back_menu_ready,
             'workers_stopped':self.stop.is_set(),'generation':self.generation,'result':'requested'})
         self.stop.set()
         self._unregister_return()
@@ -3027,6 +3284,7 @@ class AuroraHome(xbmcgui.WindowXML):
             self._exit_to_kodi('signed_out' if self._signed_out_view else 'workers_stopped')
             return
         focus=self.getFocusId()
+        if action_id not in _BACK and focus in (200,410,415):self._back_menu_ready=False
         if focus==410 and action_id in (1,2):
             self.setProperty('GenreEntryFocus','');self._observe_genre_panel()
         elif self.genre_owner in (301,302) and action_id in (3,4):self.setProperty('GenreEntryFocus','1')
@@ -3047,7 +3305,9 @@ class AuroraHome(xbmcgui.WindowXML):
         if self.getProperty('GenrePanel') and action_id in _BACK and focus in (410,415):
             if self._genre_selection:
                 self._cancel_genre_selection('back_pressed');return
-            self.setFocusId(self.genre_owner)
+            self._back_menu_ready=True;self.setFocusId(self.genre_owner)
+            self.performance({'event':'back_to_main_menu','stage':'back_navigation','source':'genre_grid',
+                'from_control':focus,'target_control':self.genre_owner,'generation':self.generation,'result':'success'})
             return
         if action_id not in _BACK:
             return
@@ -3056,7 +3316,7 @@ class AuroraHome(xbmcgui.WindowXML):
             path, query, heading, nav, selected, series = self.history.pop()
             self.nav = nav
             self.navigate(path, remember=False, query=query, heading=heading, selection=selected, series=series)
-        elif self.genre_owner is None and self.nav in ('movies','tv') and (self.path in ('__prime_movies__','__prime_tv__') or self.path.startswith(('__genre__/','__purchases__/'))):
+        elif self.genre_owner is None and self.nav in ('movies','tv') and (self.path in ('__prime_movies__','__prime_tv__') or self.path.startswith(('__genre__/','__purchases__/','__recent__/'))):
             self._show_genres(301 if self.nav=='movies' else 302,focus_grid=True)
             self.performance({'event':'back_to_genre_grid','stage':'back_navigation','section':self.nav,'result':'success'})
         elif self.path=='search' and self.query is not None:
@@ -3065,30 +3325,147 @@ class AuroraHome(xbmcgui.WindowXML):
             self._show_genres(303,focus_grid=True)
             self.performance({'event':'back_to_service_grid','stage':'back_navigation','result':'success'})
         else:
-            self._exit_to_kodi('root_back')
+            menu_controls=(301,302,303,304,305,306,308,309)
+            if not self._back_menu_ready or focus not in menu_controls:
+                self._dismiss_pending_playback_refresh()
+                self._focus_first_generation=None;self._focus_receipt=None;self._pending_progress_return=None
+                self._back_menu_ready=True;target=self._menu_control()
+                self.setProperty('GenreEntryFocus','1');self.setFocusId(target)
+                self.performance({'event':'back_to_main_menu','stage':'back_navigation','source':'root_content',
+                    'from_control':focus,'target_control':target,'section':self.nav,
+                    'cards_retained':len(self.rows),'history_depth':len(self.history),
+                    'generation':self.generation,'result':'success'})
+            else:self._exit_to_kodi('root_back_from_menu')
+
+    def _watchlist_packet_current(self,packet):
+        if self.path!='__prime_watchlist__' or self.loader is None:return True
+        revision=packet.get('_watchlist_revision')
+        if revision is None or revision==self.loader.watchlist_revision:return True
+        self.performance({'event':'watchlist_view_result_discarded','stage':'watchlist_edit',
+            'packet_revision':revision,'current_revision':self.loader.watchlist_revision,
+            'reason':'membership_changed_since_request','result':'cancelled'})
+        return False
+
+    def _watchlist_subject(self,row):
+        subject=deepcopy(row)
+        if row.get('watchlist_detail_url'):
+            subject['detail_url']=row['watchlist_detail_url']
+            subject['identity']=row.get('watchlist_identity') or row.get('identity')
+            subject['title']=(self.series_context or {}).get('title') or row.get('title')
+        elif _kind(row.get('info'))=='episode' and self.series_context:
+            from urllib.parse import unquote_plus
+            path=self.series_context.get('requested_path') or self.series_context.get('root_path') or ''
+            identifier=unquote_plus(path.rsplit('/',1)[-1])
+            entry=self.known_details.get(identifier) or {}
+            if entry.get('lazyLoadURL'):
+                subject.update(identity=identifier,detail_url=entry['lazyLoadURL'],
+                    title=self.series_context.get('title') or row.get('title'))
+        return subject
+
+    def _change_watchlist(self,row,wanted):
+        subject=self._watchlist_subject(row)
+        with self.lock:
+            if self._watchlist_busy:
+                self.g.dialog.notification('Smooth Prime','A Watchlist change is still finishing.')
+                return
+            self._watchlist_busy=True
+        report=DiagnosticLog(self.g.DATA_PATH,self.g.addon.getAddonInfo('version'),operation='watchlist_edit')
+        report({'event':'watchlist_action_requested','stage':'card_menu','desired_membership':wanted,
+            'media_kind':_kind(row.get('info')),'parent_show_selected':subject.get('identity')!=row.get('identity'),
+            'known_membership':(row.get('info') or {}).get('watchlisted'),'result':'requested'})
+
+        def edit():
+            bridge=None
+            try:
+                bridge=CatalogGateway(self.g);bridge.operation_observer=report
+                with self.lock:self._sync_detail_routes(bridge)
+                result=bridge.change_watchlist(subject,wanted,lambda:not self.stop.is_set())
+                if self.stop.is_set() or not bridge._active(lambda:True):return
+                self._apply_watchlist_change(subject,result)
+                self.g.dialog.notification('Smooth Prime','Added to Watchlist' if wanted else 'Removed from Watchlist')
+            except Exception as error:
+                report({'event':'watchlist_action_failed','stage':'card_menu_worker',
+                    'exception':exception_details(error),'result':'cancelled' if self.stop.is_set() else 'failure'})
+                if not self.stop.is_set():
+                    self.g.dialog.ok('Smooth Prime',str(error) if isinstance(error,RuntimeError) else
+                        'The Watchlist change could not be confirmed. Open Diagnostics for the report.')
+                    self.views.pop(('__prime_watchlist__',None),None)
+                    if self.loader:self.loader.invalidate_watchlist('edit_failed_or_unconfirmed')
+                    if self.path=='__prime_watchlist__':
+                        self.navigate('__prime_watchlist__',remember=False,heading='Watchlist')
+                    elif self.loader:self.loader.request('__prime_watchlist__',background=True,refresh=True)
+            finally:
+                try:
+                    if bridge is not None:bridge.close()
+                except Exception as error:
+                    report({'event':'watchlist_action_cleanup_failed','stage':'connection_cleanup',
+                        'exception':exception_details(error),'result':'failure'})
+                finally:
+                    with self.lock:self._watchlist_busy=False
+        self.watchlist_worker=Thread(target=edit,name='PrimeWatchlistEdit',daemon=True)
+        self.watchlist_worker.start()
+
+    def _apply_watchlist_change(self,subject,result):
+        from .public_catalog import detail_id
+        identities={v for v in (subject.get('identity'),result.get('selected_id'),detail_id(subject.get('detail_url') or '')) if v}
+        def matches(row):
+            return bool(identities.intersection((row.get('identity'),row.get('watchlist_identity'),
+                detail_id(row.get('detail_url') or ''))))
+        with self.lock:
+            self.views.pop(('__prime_watchlist__',None),None)
+            for row in self.rows:
+                if matches(row):row.setdefault('info',{})['watchlisted']=result['watchlisted']
+            for view in self.views.values():
+                for row in view.get('rows') or []:
+                    if matches(row):row.setdefault('info',{})['watchlisted']=result['watchlisted']
+            for saved in self.detail_cache.values():
+                packet=saved.get('packet') or {}
+                if packet.get('selected_id') in identities:
+                    saved.setdefault('info',{})['watchlisted']=result['watchlisted']
+                    packet.setdefault('info',{})['watchlisted']=result['watchlisted']
+                for row in packet.get('rows') or []:
+                    if matches(row):row.setdefault('info',{})['watchlisted']=result['watchlisted']
+            loader=self.loader
+            if loader:loader.invalidate_watchlist('confirmed_membership_change')
+            if self.path=='__prime_watchlist__' and not result['watchlisted']:
+                rows=[deepcopy(row) for row in self.rows if not matches(row)]
+                self._publish_progress_refresh(self.generation,{'rows':rows,'next':self.next_path,
+                    'watchlist_confirmed':True,'empty_confirmed':not rows,
+                    '_watchlist_revision':loader.watchlist_revision if loader else None},kind='watchlist')
+            if self.path=='__prime_watchlist__':
+                self.navigate('__prime_watchlist__',remember=False,heading='Watchlist',selection=self._selected_index())
+            elif loader:loader.request('__prime_watchlist__',background=True,refresh=True)
+        self.performance({'event':'watchlist_edit_view_updated','stage':'watchlist_edit',
+            'watchlisted':result['watchlisted'],'provider_membership_verified':True,
+            'stale_preview_invalidated':bool(loader),'result':'success'})
 
     def _card_actions(self,info_only=False):
         row=self._selected_row()
         if not row:return
         origin=self._capture_playback_origin();generation=self.generation
         title=clean(row.get('title') or 'Title information');series=_tv_container(row)
-        selected=2 if info_only else self.g.dialog.contextmenu(
-            ['Browse seasons','More information'] if series else ['Play / resume','Play from beginning','More information'])
+        choices=([('seasons','Browse seasons')] if series else
+                 [('play','Play / resume'),('start_over','Play from beginning')])+[('information','More information')]
+        known=(row.get('info') or {}).get('watchlisted')
+        if known is not True:choices.append(('watchlist_add','Add to Watchlist'))
+        if known is not False:choices.append(('watchlist_remove','Remove from Watchlist'))
+        selected=next(i for i,pair in enumerate(choices) if pair[0]=='information') if info_only else self.g.dialog.contextmenu([label for _,label in choices])
         if selected<0:
             self.performance({'event':'card_action','stage':'context_menu','result':'cancelled'});return
         if self.stop.is_set() or generation!=self.generation:
             self.performance({'event':'card_action','stage':'context_menu','reason':'view_changed','result':'cancelled'});return
-        if info_only or selected==(1 if series else 2):
+        action=choices[selected][0]
+        if action=='information':
             info=dict(row.get('info') or {});saved=self.detail_cache.get(_detail_path(self.g.pluginid,row)) or {}
             info.update(saved.get('info') or {})
             self.g.dialog.textviewer(title,_meta(dict(row,info=info))+'\n\n'+_plain(info.get('plot') or 'No description is available for this title.'))
-            action='information'
-        elif series:self._open_series(row);action='seasons'
-        elif selected==0:self._activate_row(row,origin);action='play'
-        else:
+        elif action=='seasons':self._open_series(row)
+        elif action=='play':self._activate_row(row,origin)
+        elif action=='start_over':
             self._activate_row(row,origin,resume_mode='start')
-            action='start_over'
-        self.performance({'event':'card_action','stage':'context_menu','action':action,'media_kind':_kind(row.get('info')),'result':'success'})
+        else:self._change_watchlist(row,action=='watchlist_add')
+        self.performance({'event':'card_action','stage':'context_menu','action':action,'media_kind':_kind(row.get('info')),
+            'result':'requested' if action.startswith('watchlist_') else 'success'})
 
 
 def _playing(player):
@@ -3143,8 +3520,15 @@ def watch_playback(profile):
     active_note = None
     last_position = last_duration = 0
     last_sample = 0
+    last_display_recovery=0
     while not monitor.abortRequested():
         playing = _playing(player)
+        if monotonic()-last_display_recovery>=1:
+            last_display_recovery=monotonic()
+            from .display_continuity import recover as recover_display_policy
+            if not playing:recover_display_policy(profile,report)
+            from .stop_capture import recover as recover_stop_capture
+            recover_stop_capture(profile,report)
         note = _read_note(profile)
         if note and (not active_note or note.get('request_id') != active_note.get('request_id')):
             active_note = note

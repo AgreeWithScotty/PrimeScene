@@ -4,6 +4,10 @@
     <defaultcontrol always="false">301</defaultcontrol>
     <views>200</views>
     <controls>
+        <control type="button" id="8999">
+            <left>0</left><top>0</top><width>1</width><height>1</height>
+            <visible>false</visible><label></label>
+        </control>
         <control type="group" id="9000">
             <visible>!Window.IsVisible(fullscreenvideo)</visible>
             <control type="image">
@@ -116,7 +120,7 @@
                 <label>S M O O T H   P R I M E</label>
             </control>
             <control type="image">
-                <left>563</left>
+                <left>743</left>
                 <top>-82</top>
                 <width>455</width>
                 <height>260</height>
@@ -130,7 +134,7 @@
                 <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Hidden</animation>
             </control>
             <control type="button" id="309">
-                <left>690</left>
+                <left>870</left>
                 <top>26</top>
                 <width>200</width>
                 <height>44</height>
@@ -142,7 +146,7 @@
                 <textoffsetx>0</textoffsetx>
                 <texturefocus>blank.png</texturefocus>
                 <texturenofocus>blank.png</texturenofocus>
-                <onleft>302</onleft>
+                <onleft>308</onleft>
                 <onright>303</onright>
                 <ondown>200</ondown>
                 <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Focus</animation>
@@ -209,13 +213,13 @@
                 <texturefocus>blank.png</texturefocus>
                 <texturenofocus>blank.png</texturenofocus>
                 <onleft>301</onleft>
-                <onright>309</onright>
+                <onright>308</onright>
                 <ondown>410</ondown>
                 <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Focus</animation>
                 <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Unfocus</animation>
             </control>
             <control type="image">
-                <left>752</left>
+                <left>927</left>
                 <top>-82</top>
                 <width>396</width>
                 <height>260</height>
@@ -229,7 +233,7 @@
                 <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Hidden</animation>
             </control>
             <control type="button" id="303">
-                <left>900</left>
+                <left>1075</left>
                 <top>26</top>
                 <width>100</width>
                 <height>44</height>
@@ -242,13 +246,13 @@
                 <texturefocus>blank.png</texturefocus>
                 <texturenofocus>blank.png</texturenofocus>
                 <onleft>309</onleft>
-                <onright>308</onright>
+                <onright>304</onright>
                 <ondown>410</ondown>
                 <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Focus</animation>
                 <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Unfocus</animation>
             </control>
             <control type="image">
-                <left>863</left>
+                <left>548</left>
                 <top>-82</top>
                 <width>455</width>
                 <height>260</height>
@@ -262,20 +266,20 @@
                 <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Hidden</animation>
             </control>
             <control type="button" id="308">
-                <left>1005</left>
+                <left>690</left>
                 <top>26</top>
                 <width>170</width>
                 <height>44</height>
                 <font>Nav</font>
-                <label>WATCHLIST</label>
+                <label>WATCH LIST</label>
                 <textcolor>FFB7BEC6</textcolor>
                 <focusedcolor>FFFFFFFF</focusedcolor>
                 <align>center</align>
                 <textoffsetx>0</textoffsetx>
                 <texturefocus>blank.png</texturefocus>
                 <texturenofocus>blank.png</texturenofocus>
-                <onleft>303</onleft>
-                <onright>304</onright>
+                <onleft>302</onleft>
+                <onright>309</onright>
                 <ondown>200</ondown>
                 <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Focus</animation>
                 <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Unfocus</animation>
@@ -307,7 +311,7 @@
                 <textoffsetx>0</textoffsetx>
                 <texturefocus>blank.png</texturefocus>
                 <texturenofocus>blank.png</texturenofocus>
-                <onleft>308</onleft>
+                <onleft>303</onleft>
                 <onright>305</onright>
                 <ondown>200</ondown>
                 <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Focus</animation>
@@ -2013,16 +2017,6 @@
                 <onup>301</onup>
                 <ondown>200</ondown>
                 <visible>[String.IsEqual(Window.Property(SeasonSwitchable),true)] + String.IsEmpty(Window.Property(GenrePanel))</visible>
-            </control>
-            <control type="label">
-                <left>1504</left>
-                <top>620</top>
-                <width>310</width>
-                <height>52</height>
-                <font>font13</font>
-                <textcolor>FFD5DAE0</textcolor>
-                <label>$INFO[Window.Property(SeasonLabel)]</label>
-                <visible>[!String.IsEmpty(Window.Property(SeasonLabel)) + !String.IsEqual(Window.Property(SeasonSwitchable),true)] + String.IsEmpty(Window.Property(GenrePanel))</visible>
             </control>
             <control type="label" id="335">
                 <left>76</left>

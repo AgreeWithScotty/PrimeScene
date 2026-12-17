@@ -27,7 +27,10 @@ class _ImageRedirect(HTTPRedirectHandler):
             'hop':self.hops,'allowed':allowed,'result':'allowed' if allowed else 'blocked'})
         if not allowed:
             raise ValueError('Artwork redirected outside the image service')
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        redirected=super().redirect_request(req, fp, code, msg, headers, newurl)
+        if redirected is not None:
+            redirected._prime_request_id=self.request_id;redirected._prime_stage='image_download'
+        return redirected
 
 
 class ImageCache:
@@ -39,11 +42,16 @@ class ImageCache:
         self.pending, self.failed = set(), {}
         self.failure_details={}
         self.futures={};self.priority_signature=None
-        self.native_only=set()
+        self.native_only=set();self.invalid_cached={}
         self.pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix='PrimeArtwork')
         self.report = DiagnosticLog(g.DATA_PATH, g.addon.getAddonInfo('version'),
                                     active=lambda: not self.stop.is_set() and current_account(g.DATA_PATH, epoch),
                                     operation='genre_artwork' if genre else 'artwork')
+        from .catalog_connections import CatalogConnections
+        self.connections=CatalogConnections(lambda:not self.stop.is_set() and current_account(g.DATA_PATH,epoch))
+
+    def _connection_event(self,event):
+        self.report(dict(event,event='artwork_connection'))
 
     def path(self, url):
         url=source_image(url)
@@ -57,7 +65,21 @@ class ImageCache:
     def local(self, url):
         url=source_image(url)
         path = self.path(url)
-        return str(path) if path is not None and path.is_file() else url
+        if path is None or not path.is_file():return url
+        dimensions=self.dimensions(url)
+        if dimensions and all(isinstance(n,int) and 0<n<=65536 for n in dimensions):return str(path)
+        now=monotonic()
+        if now-self.invalid_cached.get(url,float('-inf'))>=30:
+            self.invalid_cached[url]=now
+            try:
+                path.unlink()
+                with self.lock:self.metadata.pop(url,None)
+                self.report({'event':'artwork_cached_header_invalidated','stage':'image_cache_validation',
+                    'address':route(url),'reason':'missing_or_invalid_image_dimensions','result':'success'})
+            except OSError as error:
+                self.report({'event':'artwork_cached_header_invalidation_failed','stage':'image_cache_validation',
+                    'address':route(url),'exception':exception_details(error),'result':'failure'})
+        return url
 
     def dimensions(self,url):
         url=source_image(url)
@@ -66,7 +88,7 @@ class ImageCache:
         path=self.path(url)
         if path is None or not path.is_file():return None
         try:
-            with path.open('rb') as source:dimensions=pixel_dimensions(source.read(256*1024))
+            with path.open('rb') as source:dimensions=pixel_dimensions(source.read(1024*1024))
             with self.lock:self.metadata[url]=dimensions
             return dimensions
         except Exception as error:
@@ -102,6 +124,7 @@ class ImageCache:
                 self.native_only.add(url)
                 self.report(dict(source_facts(url),event='artwork_native_loader_required',stage='artwork_queue',
                     address=route(url),download_observed=False,pixel_dimensions=None,result='delegated'))
+            if path is not None and path.exists():self.local(url)
             if path is None or path.exists():
                 continue
             with self.lock:
@@ -124,7 +147,11 @@ class ImageCache:
                 self.report({'event':'artwork_ahead_cancelled','request_id':request_id,'stage':'image_download',
                     'elapsed_ms':round((monotonic()-started)*1000),'result':'cancelled'})
                 return
-            with build_opener(_ImageRedirect(self.report,request_id)).open(Request(url, headers={'Accept': 'image/*'}), timeout=8) as response:
+            from .catalog_connections import KeepAliveHTTPSHandler
+            request=Request(url,headers={'Accept':'image/*','Accept-Encoding':'identity'})
+            request._prime_request_id=request_id;request._prime_stage='image_download'
+            with build_opener(_ImageRedirect(self.report,request_id),
+                    KeepAliveHTTPSHandler(self.connections,self._connection_event)).open(request,timeout=8) as response:
                 status = response.getcode()
                 final=response.geturl()
                 response_type=response.headers.get_content_type()
@@ -138,6 +165,9 @@ class ImageCache:
             if not (content.startswith((b'\xff\xd8', b'\x89PNG\r\n\x1a\n'))
                     or content[:4] == b'RIFF' and content[8:12] == b'WEBP'):
                 raise ValueError('Artwork image data was invalid')
+            dimensions=pixel_dimensions(content)
+            if not dimensions or any(not isinstance(n,int) or not 0<n<=65536 for n in dimensions):
+                raise ValueError('Artwork omitted valid image dimensions')
             if self.stop.is_set():
                 self.report({'event':'artwork_ahead_cancelled','request_id':request_id,'stage':'image_download',
                     'elapsed_ms':round((monotonic()-started)*1000),'result':'cancelled'})
@@ -150,7 +180,7 @@ class ImageCache:
                 temporary.replace(path)
             stored = persist_if_current(self.g.DATA_PATH, self.epoch, write)
             if stored:
-                with self.lock:self.metadata[url]=pixel_dimensions(content)
+                with self.lock:self.metadata[url]=dimensions
             self.report({'event': 'artwork_ahead_completed', 'request_id':request_id,'status': status, 'bytes': len(content),
                          'artwork_policy':ARTWORK_POLICY,'resolution_policy':source_facts(final)['resolution_policy'],
                          'artificial_width_cap':False,'recompressed':False,
@@ -187,6 +217,7 @@ class ImageCache:
         with self.lock:
             for future in self.futures.values():future.cancel()
         self.pool.shutdown(wait=True)
+        self.connections.close()
         with self.lock:
             self.pending.clear()
             self.failed.clear()

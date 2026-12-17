@@ -54,14 +54,22 @@ def parse_detail(data,content_type,address,pluginid,observer):
                     if link:
                         seasons[entry['seasonId']]={'identity':entry['seasonId'],'detail_url':link,
                             'title':_text(entry.get('title')) or 'Season '+str(entry.get('seasonNumber',entry.get('sequenceNumber',''))),
-                            'info':{'mediatype':'season','season':entry.get('seasonNumber',entry.get('sequenceNumber'))}}
+                            'info':dict(_info(entry),mediatype='season',season=entry.get('seasonNumber',entry.get('sequenceNumber')))}
         for name in ('action','actions'):
             container=(state.get(name) or {}).get(identifier) or {}
             if isinstance(container,dict):
                 main=(container.get('playbackActions') or {}).get('main') or {}
                 if isinstance(main,dict):actions.extend(main.get('children') or [])
     if not record:raise PublicCatalogError('Selected title metadata is missing. Open Diagnostics.')
-    info=_info(record);kind=_kind(record);label=_text(record.get('title') or record.get('displayTitle'))
+    from .watch_home import identity_progress,declared_aliases
+    info=_info(record)
+    from .watchlist_actions import membership
+    memberships={membership((s.get('watchlist') or {}).get(identifier)) for s in related}-{None}
+    if len(memberships)==1:info['watchlisted']=next(iter(memberships))
+    info.update(identity_progress(related,identifier,record))
+    kind=_kind(record);label=_text(record.get('title') or record.get('displayTitle'))
+    if identifier in seasons:
+        seasons[identifier]['info']=dict(info,**{k:v for k,v in seasons[identifier]['info'].items() if v not in (None,'',[],{})})
     if not label:raise PublicCatalogError('Selected title has no title label')
     if kind in ('tvshow','season'):
         if any((s.get('episodeList') or {}).get('cardTitleIds') for s in related):
@@ -73,11 +81,15 @@ def parse_detail(data,content_type,address,pluginid,observer):
         if not isinstance(action,dict):continue
         pid=action.get('playbackID');material=action.get('videoMaterialType','Feature')
         if not isinstance(pid,str) or not pid or material.lower()=='trailer' or pid in used:continue
-        used.add(pid);rows.append(playable(pid,_text(action.get('label')) or label,info,pluginid,material))
+        used.add(pid);row=playable(pid,_text(action.get('label')) or label,info,pluginid,material)
+        row['identity_aliases']=declared_aliases(record,pid)
+        rows.append(row)
     if not rows and kind in ('movie','episode','video','live'):
         pid=record.get('playbackID') or record.get('asin') or identifier
         rows=[playable(pid,label,info,pluginid,'LiveStreaming' if kind=='live' else 'Feature')]
+        rows[0]['identity_aliases']=declared_aliases(record,pid)
     if not rows:raise PublicCatalogError('Amazon returned no playable action for this selected title')
+    for row in rows:row['detail_url']=address
     observer({'event':'title_actions_parsed','stage':'title_parse','selected_kind':kind,
         'playable_actions':len(rows),'linked_seasons':len(seasons),'result':'success'})
     return {'rows':rows,'info':info,'seasons':list(seasons.values()),'selected_id':identifier,'next_url':None}

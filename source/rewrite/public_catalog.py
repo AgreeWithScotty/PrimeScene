@@ -88,6 +88,12 @@ class Card:
     percentplayed: float = 0
     playcount: int = 0
     resume_seconds: float = None
+    remaining_seconds: float = None
+    watch_state: str = ''
+    progress_schema: str = ''
+    progress_estimated: bool = False
+    progress_identity: str = ''
+    watchlisted: bool = None
 
 
 @dataclass(frozen=True)
@@ -99,6 +105,7 @@ class CatalogPage:
     empty_confirmed: bool = False
     watchlist_confirmed: bool = False
     pagination_unavailable: bool = False
+    entry_url: str = ''
 
 
 def _personal_partial(result,page,observer,status,address,error,stage):
@@ -119,6 +126,9 @@ def _remember_card(cards, key, card):
     updates = {}
     for field in fields(Card):
         old, new = getattr(previous, field.name), getattr(card, field.name)
+        if field.name=='watchlisted':
+            if type(new) is bool and (old is None or new):updates[field.name]=new
+            continue
         if field.name == 'access_evidence':
             combined = merge_evidence(old, new)
             if combined != old:
@@ -396,15 +406,25 @@ def _json_card(node, page_url):
     # provider title/link. Do not silently erase those real titles from a list.
     entity=bool(node.get('titleID') or node.get('titleId') or _media_value(node))
     if title and (artwork or entity):
+        from .watchlist_actions import membership
+        from .watch_home import progress_info
+        watch=progress_info(node)
+        duration=watch.pop('duration',None) or _duration_value(node)
+        allowed={field.name for field in fields(Card)}
+        watch={key:value for key,value in watch.items() if key in allowed}
+        action=node.get('playbackAction')
+        if isinstance(action,dict) and str(action.get('videoMaterialType') or 'Feature').lower()=='feature':
+            subject=action.get('titleID') or action.get('playbackID')
+            if isinstance(subject,str):watch['progress_identity']=subject
         return Card(title, detail, artwork, fanart_url=fanart, poster_url=poster or artwork,
-                    plot=_plot_value(node), year=_year_value(node), duration=_duration_value(node),
+                    plot=_plot_value(node), year=_year_value(node), duration=duration,
                     rating=_rating_value(node), genres=_genre_value(node), mediatype=_media_value(node),
                     season=_count_value(node.get('seasonNumber') if node.get('seasonNumber') not in (None, '')
                                         else node.get('season')),
                     episode=_count_value(node.get('episodeNumber') if node.get('episodeNumber') not in (None, '')
                                          else node.get('episode')),
                     seasons=_seasons_value(node), landscape_url=landscape,
-                    access_evidence=access_evidence(node), **__import__(__package__+'.watch_home',fromlist=['progress_info']).progress_info(node))
+                    access_evidence=access_evidence(node), watchlisted=membership(node.get('watchlistAction')), **watch)
     return None
 
 
@@ -793,10 +813,19 @@ def fetch_page(page, opener=None, continuation=None, observer=None, _library_dep
             body_read_ms=round((perf_counter()-body_started)*1000)
             if len(raw) > MAX_PAGE_BYTES:
                 raise PublicCatalogError('Prime Video returned more storefront data than expected.')
+            wire_bytes=len(raw)
+            decompress_started=perf_counter()
+            if response.headers.get('Content-Encoding','').lower()=='gzip':
+                import gzip
+                from io import BytesIO
+                raw=gzip.GzipFile(fileobj=BytesIO(raw)).read(MAX_PAGE_BYTES+1)
+                if len(raw)>MAX_PAGE_BYTES:raise PublicCatalogError('Decoded storefront data exceeds its size limit.')
+            decompress_ms=round((perf_counter()-decompress_started)*1000)
             decode_started=perf_counter()
             data = raw.decode(response.headers.get_content_charset() or 'utf-8', errors='replace')
             _emit(observer,{'event':'catalog_body_read','stage':stage,'status':status,
-                'address':route(final_url),'bytes':len(raw),'body_read_ms':body_read_ms,
+                'address':route(final_url),'bytes':len(raw),'wire_bytes':wire_bytes,'body_read_ms':body_read_ms,
+                'decompress_ms':decompress_ms,
                 'decode_ms':round((perf_counter()-decode_started)*1000),
                 'content_encoding':response.headers.get('Content-Encoding','identity'),
                 'elapsed_ms':round((perf_counter()-started)*1000),'result':'success'})
@@ -909,7 +938,7 @@ def fetch_page(page, opener=None, continuation=None, observer=None, _library_dep
                          'pagination_unavailable':result.pagination_unavailable,
                          'cards': len(result.cards), 'has_next': bool(result.next_url or result.next_request),'empty_confirmed':result.empty_confirmed,
                          'elapsed_ms': round((perf_counter() - started) * 1000)})
-        return result
+        return replace(result,entry_url=final_url)
     except Exception as error:
         details = {'event': 'catalog_request_failed', 'stage': stage, 'result': 'failure',
                    'address': route(address), 'exception': exception_details(error),
@@ -921,6 +950,10 @@ def fetch_page(page, opener=None, continuation=None, observer=None, _library_dep
             try:
                 body = error.read(MAX_PAGE_BYTES + 1)
                 details['response_bytes'] = len(body)
+                if len(body)<=MAX_PAGE_BYTES and error.headers.get('Content-Encoding','').lower()=='gzip':
+                    import gzip
+                    from io import BytesIO
+                    body=gzip.GzipFile(fileobj=BytesIO(body)).read(MAX_PAGE_BYTES+1)
                 if len(body) <= MAX_PAGE_BYTES and details['content_type'] == 'application/json':
                     from .http_transport import server_errors
                     document=json.loads(body)
