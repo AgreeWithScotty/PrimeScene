@@ -1,0 +1,57 @@
+{
+  "version": "0.2.84",
+  "sha256": "adaa3c561ef173954908d6caef2bf94d60e6fd3ec6759e84dbdeef2f4b9bcf33",
+  "bytes": 7417089,
+  "files": 195,
+  "changed_files": [
+    "plugin.video.primeinterface/README.md",
+    "plugin.video.primeinterface/addon.xml",
+    "plugin.video.primeinterface/changelog.txt",
+    "plugin.video.primeinterface/resources/lib/artwork_cache.py",
+    "plugin.video.primeinterface/resources/lib/aurora.py",
+    "plugin.video.primeinterface/resources/lib/genre_backdrops.py"
+  ],
+  "added_files": [],
+  "removed_files": [],
+  "kodi_ui_outcome_observed": false,
+  "mocked_provider_or_kodi_tests": false,
+  "actual_genre_and_cache_check": {
+    "attempt": "464dd960e27d2da8",
+    "result": "actual_genre_originals_and_cache_reuse_passed",
+    "provider_response_mocked": false,
+    "account_or_login_modified": false,
+    "media_played": false,
+    "selection_order": [
+      "tv",
+      "movies"
+    ],
+    "metadata_http_requests": 3,
+    "elapsed_ms": 3297,
+    "original_backdrops": [
+      {
+        "section": "tv",
+        "pixel_dimensions": [
+          1936,
+          1089
+        ],
+        "resolution_policy": "provider_original_master"
+      },
+      {
+        "section": "movies",
+        "pixel_dimensions": [
+          1920,
+          1080
+        ],
+        "resolution_policy": "provider_original_master"
+      }
+    ],
+    "background_warm_retains_visible_priority": true,
+    "cached_metadata_check": {
+      "actual_saved_metadata_owners": 16,
+      "actual_saved_backdrops": 28,
+      "metadata_jobs_scheduled_for_complete_cache": 0,
+      "scope": "real_metadata_storage_and_queue_check_not_provider_playback"
+    },
+    "NUC_UI_speed_measured": false
+  }
+}

@@ -2300,18 +2300,42 @@ class AuroraHome(xbmcgui.WindowXML):
             self._genre_retry_at=monotonic()+15;self._genre_discovery='pending'
             self.genre_requested.add('movies');self.genre_jobs.put('movies')
             self.performance({'event':'background_genre_discovery_retry','stage':'genre_grid','result':'retrying'})
-        with self.lock:rows=list(self.genre_cache.get('movies',[]))
-        gallery.request(rows)
+        section=('tv' if self.genre_owner==302 or self.nav=='tv' else
+            'movies' if self.genre_owner==301 or self.nav=='movies' else gallery.priority_section)
+        with self.lock:
+            rows=list(self.genre_cache.get(section) or self.genre_cache.get('movies',[]))
+            displayed=list(self._genre_rows) if self.genre_owner in (301,302) else []
+        selected=self.getControl(410).getSelectedPosition() if displayed else 0
+        selected=max(0,min(selected,max(0,len(displayed)-1)))
+        visible=displayed[selected:selected+4] if displayed else rows[:4]
+        front=tuple(row.get('address') or row.get('path') for row in visible)
+        for target in ('movies','tv'):
+            for address in [row['address'] for row in rows]+['__prime_'+target+'__','__purchases__/'+target]:
+                image=gallery.image(target,address)
+                if image:gallery.refresh_failed_image(target,address,image,cache.failure_status(image))
+        gallery.request(rows,section=section,priority=front)
         priority=[];remaining=[]
-        for section in ('movies','tv'):
-            for index,row in enumerate(rows):
-                image=gallery.image(section,row['address'])
-                if image:(priority if section=='movies' and index<4 else remaining).append(image)
-        signature=tuple(dict.fromkeys(priority))
-        for section,paths in (('movies',('__prime_movies__','__purchases__/movies')),('tv',('__prime_tv__','__purchases__/tv'))):
-            remaining.extend(gallery.image(section,path) for path in paths if gallery.image(section,path))
-        cache.warm(priority,priority=signature!=self._genre_warm_signature)
-        self._genre_warm_signature=signature;cache.warm(remaining)
+        for row in visible:
+            path=row.get('path') or row.get('address')
+            image=(self._tile_art.get(path,'') if str(path).startswith('__recent__/') else
+                gallery.image(section,row.get('address') or path))
+            if image:priority.append(image)
+        for target in (section,'movies' if section=='tv' else 'tv'):
+            remaining.extend(gallery.image(target,row['address']) for row in rows if gallery.image(target,row['address']))
+            paths=('__prime_'+target+'__','__purchases__/'+target,'__recent__/'+target)
+            remaining.extend((self._tile_art.get(path,'') if path.startswith('__recent__/') else gallery.image(target,path)) for path in paths)
+        remaining=[image for image in dict.fromkeys(remaining) if image and image not in priority]
+        signature=(section,front,tuple(dict.fromkeys(priority)))
+        if signature!=self._genre_warm_signature:
+            self.performance({'event':'genre_artwork_preload_window','stage':'genre_artwork_queue',
+                'section':section,'selected_index':selected,'visible_tiles':len(visible),
+                'visible_originals_known':len(priority),'background_originals_known':len(remaining),
+                'resolution_policy':'provider_original_master','result':'prioritized'})
+        cache.warm(priority,priority=True)
+        self._genre_warm_signature=signature
+        # While the whole visible window still lacks metadata, leave download
+        # slots free for it instead of filling both with the other section.
+        if priority or not visible:cache.warm(remaining)
         for image in dict.fromkeys(priority+remaining):
             local=cache.local(image)
             if local!=image:
@@ -3089,7 +3113,9 @@ class AuroraHome(xbmcgui.WindowXML):
         original=source_image(info.get('fanart') or '')
         if not original or self.genre_image_cache is None:return
         self._tile_art[path]=original;self._track_tile_art(original)
-        self.genre_image_cache.warm([original],priority=True)
+        # Central genre preloading owns priority. An adjacent/background Recent
+        # preview must not cancel the images in the currently visible genres.
+        self.genre_image_cache.warm([original])
 
     def _refresh_tile_art(self):
         loader=self.loader
