@@ -1,7 +1,5 @@
-0.2.79
-- Open the interface without waiting for genre artwork; continue original-quality artwork loading in the background.
-- Remove the long launch-cover closing animation and close the exact owned dialog; clear startup overlays on reactivation.
-- On each version change, clear derived add-on data and reset non-login preferences while preserving saved sign-in and downloaded Chrome.
-- Preserve Chrome verification metadata, rebuild adapter/cache data, and defer cleanup during active playback, interface or sign-in.
-- Discard unusable cached artwork headers and record redacted startup, update-cleanup and retry outcomes.
-- Use the release channel for update checks and keep public repository feeds separate from development installers.
+0.2.83
+- Retain the video-ready callback until Kodi confirms exact media ownership, including watched-title replays.
+- Verify fullscreen activation and retry missed switches after native replay/resume dialogs close; stop retrying once the video window is active.
+- Keep the startup catalog visible until AV readiness and yield to Kodi while the bounded fullscreen handoff is pending.
+- Record resume choice, callback/ownership timing, modal waits, activation retries and confirmed success/cancellation/failure.

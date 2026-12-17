@@ -1,0 +1,2532 @@
+<?xml version='1.0' encoding='utf-8'?>
+<window>
+    <previouswindow>10000</previouswindow>
+    <defaultcontrol always="false">301</defaultcontrol>
+    <views>200</views>
+    <controls>
+        <control type="button" id="8999">
+            <left>0</left><top>0</top><width>1</width><height>1</height>
+            <visible>false</visible><label></label>
+        </control>
+        <control type="group" id="9000">
+            <visible>!Window.IsVisible(fullscreenvideo)</visible>
+            <control type="image">
+                <left>0</left>
+                <top>0</top>
+                <width>1920</width>
+                <height>1080</height>
+                <texture>white.png</texture>
+                <colordiffuse>FF000000</colordiffuse>
+            </control>
+
+            <control type="image" id="94">
+                <left>0</left><top>0</top><width>1920</width><height>1080</height>
+                <texture background="true">$INFO[Window.Property(NavigationBackdrop)]</texture><aspectratio>scale</aspectratio>
+                <visible>String.IsEmpty(Window.Property(GenrePanel)) + !String.IsEmpty(Window.Property(NavigationBackdrop))</visible>
+            </control>
+            <control type="image" id="92"><left>0</left><top>0</top><width>1920</width><height>1080</height><texture background="true">$INFO[Container(415).ListItem.Art(fanart)]</texture><aspectratio>scale</aspectratio><fadetime>150</fadetime><visible>String.IsEqual(Window.Property(GenrePanel),1) + String.IsEqual(Window.Property(Nav),extras)</visible></control>
+            <control type="image" id="93">
+                <left>0</left><top>0</top><width>1920</width><height>1080</height>
+                <texture background="true">$INFO[Container(410).ListItem.Art(fanart)]</texture><aspectratio>scale</aspectratio><fadetime>150</fadetime>
+                <visible>String.IsEqual(Window.Property(GenrePanel),1) + !String.IsEqual(Window.Property(Nav),extras)</visible>
+            </control>
+            <control type="image">
+                <left>0</left><top>0</top><width>1920</width><height>1080</height>
+                <texture>white.png</texture><colordiffuse>DC000000</colordiffuse>
+                <visible>String.IsEqual(Window.Property(GenrePanel),1)</visible>
+            </control>
+            <control type="image" id="96">
+                <left>0</left>
+                <top>0</top>
+                <width>1920</width>
+                <height>720</height>
+                <fadetime>0</fadetime>
+                <aspectratio align="center" aligny="center">scale</aspectratio>
+                <texture background="true">$INFO[Window.Property(HeroFanart)]</texture>
+                <visible>[Integer.IsEqual(Container(200).NumItems,0) + !String.IsEmpty(Window.Property(HeroFanart))] + String.IsEmpty(Window.Property(GenrePanel))</visible>
+            </control>
+            <control type="image" id="102">
+                <left>0</left>
+                <top>0</top>
+                <width>1920</width>
+                <height>720</height>
+                <fadetime>0</fadetime>
+                <aspectratio align="center" aligny="center">scale</aspectratio>
+                <texture background="true">$INFO[Container(200).ListItem.Art(hero)]</texture>
+                <visible>[!String.IsEmpty(Container(200).ListItem.Art(thumb)) + String.IsEmpty(Container(200).ListItem.Art(fanart))] + String.IsEmpty(Window.Property(GenrePanel))</visible>
+            </control>
+            <control type="image" id="100">
+                <left>0</left>
+                <top>0</top>
+                <width>1920</width>
+                <height>720</height>
+                <fadetime>0</fadetime>
+                <aspectratio align="center" aligny="center">scale</aspectratio>
+                <texture background="true">$INFO[Container(200).ListItem.Art(fanart)]</texture>
+                <visible>[!String.IsEmpty(Container(200).ListItem.Art(fanart))] + String.IsEmpty(Window.Property(GenrePanel))</visible>
+            </control>
+            <control type="image" id="98">
+                <left>0</left>
+                <top>0</top>
+                <width>1920</width>
+                <height>720</height>
+                <fadetime>0</fadetime>
+                <texture>$INFO[Window.Property(ProgressRefreshArt)]</texture>
+                <aspectratio>scale</aspectratio>
+                <visible>[String.IsEqual(Window.Property(ProgressRefreshing),1)] + String.IsEmpty(Window.Property(GenrePanel))</visible>
+            </control>
+            <control type="image" id="101">
+                <left>0</left>
+                <top>0</top>
+                <width>1920</width>
+                <height>720</height>
+                <texture>white.png</texture>
+                <colordiffuse>99000000</colordiffuse>
+                <visible>String.IsEmpty(Window.Property(GenrePanel))</visible>
+            </control>
+            <control type="image">
+                <left>0</left>
+                <top>420</top>
+                <width>1920</width>
+                <height>320</height>
+                <texture>vignette.png</texture>
+                <visible>String.IsEmpty(Window.Property(GenrePanel))</visible>
+            </control>
+            <control type="image">
+                <left>0</left>
+                <top>680</top>
+                <width>1920</width>
+                <height>400</height>
+                <texture>white.png</texture>
+                <colordiffuse>FF000000</colordiffuse>
+                <visible>String.IsEmpty(Window.Property(GenrePanel))</visible>
+            </control>
+            <control type="image">
+                <left>0</left>
+                <top>0</top>
+                <width>1920</width>
+                <height>1080</height>
+                <aspectratio>scale</aspectratio>
+                <texture>splash.png</texture>
+                <visible>[String.IsEqual(Window.Property(ShowSplash),1)] + String.IsEmpty(Window.Property(GenrePanel))</visible>
+            </control>
+            <control type="label">
+                <left>72</left>
+                <top>34</top>
+                <width>380</width>
+                <height>28</height>
+                <font>Wordmark</font>
+                <textcolor>FFE6E8EB</textcolor>
+                <label>S M O O T H   P R I M E</label>
+            </control>
+            <control type="image">
+                <left>743</left>
+                <top>-82</top>
+                <width>455</width>
+                <height>260</height>
+                <aspectratio>stretch</aspectratio>
+                <fadetime>0</fadetime>
+                <texture>nav-glow-in-progress.png</texture>
+                <visible>Control.HasFocus(309)</visible>
+                <animation effect="fade" start="0" end="100" time="150" tween="sine" easing="out">Visible</animation>
+                <animation effect="fade" start="100" end="0" time="150" tween="sine" easing="in">Hidden</animation>
+                <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Visible</animation>
+                <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Hidden</animation>
+            </control>
+            <control type="button" id="309">
+                <left>870</left>
+                <top>26</top>
+                <width>200</width>
+                <height>44</height>
+                <font>Nav</font>
+                <label>IN PROGRESS</label>
+                <textcolor>FFB7BEC6</textcolor>
+                <focusedcolor>FFFFFFFF</focusedcolor>
+                <align>center</align>
+                <textoffsetx>0</textoffsetx>
+                <texturefocus>blank.png</texturefocus>
+                <texturenofocus>blank.png</texturenofocus>
+                <onleft>308</onleft>
+                <onright>303</onright>
+                <ondown>200</ondown>
+                <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Focus</animation>
+                <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Unfocus</animation>
+            </control>
+            <control type="image">
+                <left>331</left>
+                <top>-82</top>
+                <width>408</width>
+                <height>260</height>
+                <aspectratio>stretch</aspectratio>
+                <fadetime>0</fadetime>
+                <texture>nav-glow-movies.png</texture>
+                <visible>Control.HasFocus(301)</visible>
+                <animation effect="fade" start="0" end="100" time="150" tween="sine" easing="out">Visible</animation>
+                <animation effect="fade" start="100" end="0" time="150" tween="sine" easing="in">Hidden</animation>
+                <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Visible</animation>
+                <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Hidden</animation>
+            </control>
+            <control type="button" id="301">
+                <left>470</left>
+                <top>26</top>
+                <width>130</width>
+                <height>44</height>
+                <font>Nav</font>
+                <label>MOVIES</label>
+                <textcolor>FFB7BEC6</textcolor>
+                <focusedcolor>FFFFFFFF</focusedcolor>
+                <align>center</align>
+                <textoffsetx>0</textoffsetx>
+                <texturefocus>blank.png</texturefocus>
+                <texturenofocus>blank.png</texturenofocus>
+                <onleft>306</onleft>
+                <onright>302</onright>
+                <ondown>410</ondown>
+                <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Focus</animation>
+                <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Unfocus</animation>
+            </control>
+            <control type="image">
+                <left>477</left>
+                <top>-82</top>
+                <width>337</width>
+                <height>260</height>
+                <aspectratio>stretch</aspectratio>
+                <fadetime>0</fadetime>
+                <texture>nav-glow-tv.png</texture>
+                <visible>Control.HasFocus(302)</visible>
+                <animation effect="fade" start="0" end="100" time="150" tween="sine" easing="out">Visible</animation>
+                <animation effect="fade" start="100" end="0" time="150" tween="sine" easing="in">Hidden</animation>
+                <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Visible</animation>
+                <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Hidden</animation>
+            </control>
+            <control type="button" id="302">
+                <left>610</left>
+                <top>26</top>
+                <width>70</width>
+                <height>44</height>
+                <font>Nav</font>
+                <label>TV</label>
+                <textcolor>FFB7BEC6</textcolor>
+                <focusedcolor>FFFFFFFF</focusedcolor>
+                <align>center</align>
+                <textoffsetx>0</textoffsetx>
+                <texturefocus>blank.png</texturefocus>
+                <texturenofocus>blank.png</texturenofocus>
+                <onleft>301</onleft>
+                <onright>308</onright>
+                <ondown>410</ondown>
+                <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Focus</animation>
+                <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Unfocus</animation>
+            </control>
+            <control type="image">
+                <left>927</left>
+                <top>-82</top>
+                <width>396</width>
+                <height>260</height>
+                <aspectratio>stretch</aspectratio>
+                <fadetime>0</fadetime>
+                <texture>nav-glow-sports.png</texture>
+                <visible>Control.HasFocus(303)</visible>
+                <animation effect="fade" start="0" end="100" time="150" tween="sine" easing="out">Visible</animation>
+                <animation effect="fade" start="100" end="0" time="150" tween="sine" easing="in">Hidden</animation>
+                <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Visible</animation>
+                <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Hidden</animation>
+            </control>
+            <control type="button" id="303">
+                <left>1075</left>
+                <top>26</top>
+                <width>100</width>
+                <height>44</height>
+                <font>Nav</font>
+                <label>EXTRAS</label>
+                <textcolor>FFB7BEC6</textcolor>
+                <focusedcolor>FFFFFFFF</focusedcolor>
+                <align>center</align>
+                <textoffsetx>0</textoffsetx>
+                <texturefocus>blank.png</texturefocus>
+                <texturenofocus>blank.png</texturenofocus>
+                <onleft>309</onleft>
+                <onright>304</onright>
+                <ondown>410</ondown>
+                <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Focus</animation>
+                <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Unfocus</animation>
+            </control>
+            <control type="image">
+                <left>548</left>
+                <top>-82</top>
+                <width>455</width>
+                <height>260</height>
+                <aspectratio>stretch</aspectratio>
+                <fadetime>0</fadetime>
+                <texture>nav-glow-watchlist.png</texture>
+                <visible>Control.HasFocus(308)</visible>
+                <animation effect="fade" start="0" end="100" time="150" tween="sine" easing="out">Visible</animation>
+                <animation effect="fade" start="100" end="0" time="150" tween="sine" easing="in">Hidden</animation>
+                <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Visible</animation>
+                <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Hidden</animation>
+            </control>
+            <control type="button" id="308">
+                <left>690</left>
+                <top>26</top>
+                <width>170</width>
+                <height>44</height>
+                <font>Nav</font>
+                <label>WATCH LIST</label>
+                <textcolor>FFB7BEC6</textcolor>
+                <focusedcolor>FFFFFFFF</focusedcolor>
+                <align>center</align>
+                <textoffsetx>0</textoffsetx>
+                <texturefocus>blank.png</texturefocus>
+                <texturenofocus>blank.png</texturenofocus>
+                <onleft>302</onleft>
+                <onright>309</onright>
+                <ondown>200</ondown>
+                <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Focus</animation>
+                <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Unfocus</animation>
+            </control>
+            <control type="image">
+                <left>1047</left>
+                <top>-82</top>
+                <width>396</width>
+                <height>260</height>
+                <aspectratio>stretch</aspectratio>
+                <fadetime>0</fadetime>
+                <texture>nav-glow-search.png</texture>
+                <visible>Control.HasFocus(304)</visible>
+                <animation effect="fade" start="0" end="100" time="150" tween="sine" easing="out">Visible</animation>
+                <animation effect="fade" start="100" end="0" time="150" tween="sine" easing="in">Hidden</animation>
+                <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Visible</animation>
+                <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Hidden</animation>
+            </control>
+            <control type="button" id="304">
+                <left>1185</left>
+                <top>26</top>
+                <width>120</width>
+                <height>44</height>
+                <font>Nav</font>
+                <label>SEARCH</label>
+                <textcolor>FFB7BEC6</textcolor>
+                <focusedcolor>FFFFFFFF</focusedcolor>
+                <align>center</align>
+                <textoffsetx>0</textoffsetx>
+                <texturefocus>blank.png</texturefocus>
+                <texturenofocus>blank.png</texturenofocus>
+                <onleft>303</onleft>
+                <onright>305</onright>
+                <ondown>200</ondown>
+                <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Focus</animation>
+                <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Unfocus</animation>
+            </control>
+            <control type="image">
+                <left>1175</left>
+                <top>-82</top>
+                <width>420</width>
+                <height>260</height>
+                <aspectratio>stretch</aspectratio>
+                <fadetime>0</fadetime>
+                <texture>nav-glow-settings.png</texture>
+                <visible>Control.HasFocus(305)</visible>
+                <animation effect="fade" start="0" end="100" time="150" tween="sine" easing="out">Visible</animation>
+                <animation effect="fade" start="100" end="0" time="150" tween="sine" easing="in">Hidden</animation>
+                <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Visible</animation>
+                <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Hidden</animation>
+            </control>
+            <control type="button" id="305">
+                <left>1315</left>
+                <top>26</top>
+                <width>140</width>
+                <height>44</height>
+                <font>Nav</font>
+                <label>SETTINGS</label>
+                <textcolor>FFB7BEC6</textcolor>
+                <focusedcolor>FFFFFFFF</focusedcolor>
+                <align>center</align>
+                <textoffsetx>0</textoffsetx>
+                <texturefocus>blank.png</texturefocus>
+                <texturenofocus>blank.png</texturenofocus>
+                <onleft>304</onleft>
+                <onright>306</onright>
+                <ondown>200</ondown>
+                <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Focus</animation>
+                <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Unfocus</animation>
+            </control>
+            <control type="group">
+                <left>1465</left>
+                <top>26</top>
+                <width>385</width>
+                <height>44</height>
+                <visible>Control.HasFocus(306)</visible>
+                <animation effect="fade" start="0" end="100" time="150" tween="sine" easing="out">Visible</animation>
+                <animation effect="fade" start="100" end="0" time="150" tween="sine" easing="in">Hidden</animation>
+                <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Visible</animation>
+                <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Hidden</animation>
+                <control type="label">
+                    <left>0</left>
+                    <top>0</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>1F05070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>4</left>
+                    <top>0</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>2605070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>8</left>
+                    <top>0</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>1F05070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-4</left>
+                    <top>4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>2605070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>0</left>
+                    <top>4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>4405070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>4</left>
+                    <top>4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>5205070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>8</left>
+                    <top>4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>4405070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>12</left>
+                    <top>4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>2605070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-8</left>
+                    <top>8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>1505070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-4</left>
+                    <top>8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>3805070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>0</left>
+                    <top>8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>6405070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>4</left>
+                    <top>8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>7905070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>8</left>
+                    <top>8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>6405070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>12</left>
+                    <top>8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>3805070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>16</left>
+                    <top>8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>1505070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-8</left>
+                    <top>12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>1505070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-4</left>
+                    <top>12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>3805070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>0</left>
+                    <top>12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>6405070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>4</left>
+                    <top>12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>7905070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>8</left>
+                    <top>12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>6405070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>12</left>
+                    <top>12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>3805070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>16</left>
+                    <top>12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>1505070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-4</left>
+                    <top>16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>2605070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>0</left>
+                    <top>16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>4405070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>4</left>
+                    <top>16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>5205070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>8</left>
+                    <top>16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>4405070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>12</left>
+                    <top>16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>2605070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>0</left>
+                    <top>20</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>1F05070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>4</left>
+                    <top>20</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>2605070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>8</left>
+                    <top>20</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>1F05070E</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-12</left>
+                    <top>-20</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>2B4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-8</left>
+                    <top>-20</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>3E4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-4</left>
+                    <top>-20</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>4E4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>0</left>
+                    <top>-20</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>544F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>4</left>
+                    <top>-20</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>4E4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>8</left>
+                    <top>-20</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>3E4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>12</left>
+                    <top>-20</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>2B4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-16</left>
+                    <top>-16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>324F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-12</left>
+                    <top>-16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>544F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-8</left>
+                    <top>-16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>7A4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-4</left>
+                    <top>-16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>984F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>0</left>
+                    <top>-16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>A34F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>4</left>
+                    <top>-16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>984F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>8</left>
+                    <top>-16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>7A4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>12</left>
+                    <top>-16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>544F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>16</left>
+                    <top>-16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>324F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-20</left>
+                    <top>-12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>2B4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-16</left>
+                    <top>-12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>544F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-12</left>
+                    <top>-12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>8D4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-8</left>
+                    <top>-12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>CC4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-4</left>
+                    <top>-12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>0</left>
+                    <top>-12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>4</left>
+                    <top>-12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>8</left>
+                    <top>-12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>CC4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>12</left>
+                    <top>-12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>8D4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>16</left>
+                    <top>-12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>544F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>20</left>
+                    <top>-12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>2B4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-20</left>
+                    <top>-8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>3E4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-16</left>
+                    <top>-8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>7A4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-12</left>
+                    <top>-8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>CC4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-8</left>
+                    <top>-8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-4</left>
+                    <top>-8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>0</left>
+                    <top>-8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>4</left>
+                    <top>-8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>8</left>
+                    <top>-8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>12</left>
+                    <top>-8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>CC4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>16</left>
+                    <top>-8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>7A4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>20</left>
+                    <top>-8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>3E4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-20</left>
+                    <top>-4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>4E4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-16</left>
+                    <top>-4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>984F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-12</left>
+                    <top>-4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-8</left>
+                    <top>-4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-4</left>
+                    <top>-4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>0</left>
+                    <top>-4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>4</left>
+                    <top>-4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>8</left>
+                    <top>-4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>12</left>
+                    <top>-4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>16</left>
+                    <top>-4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>984F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>20</left>
+                    <top>-4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>4E4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-20</left>
+                    <top>0</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>544F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-16</left>
+                    <top>0</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>A34F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-12</left>
+                    <top>0</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-8</left>
+                    <top>0</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-4</left>
+                    <top>0</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>4</left>
+                    <top>0</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>8</left>
+                    <top>0</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>12</left>
+                    <top>0</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>16</left>
+                    <top>0</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>A34F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>20</left>
+                    <top>0</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>544F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-20</left>
+                    <top>4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>4E4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-16</left>
+                    <top>4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>984F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-12</left>
+                    <top>4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-8</left>
+                    <top>4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-4</left>
+                    <top>4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>0</left>
+                    <top>4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>4</left>
+                    <top>4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>8</left>
+                    <top>4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>12</left>
+                    <top>4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>16</left>
+                    <top>4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>984F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>20</left>
+                    <top>4</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>4E4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-20</left>
+                    <top>8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>3E4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-16</left>
+                    <top>8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>7A4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-12</left>
+                    <top>8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>CC4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-8</left>
+                    <top>8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-4</left>
+                    <top>8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>0</left>
+                    <top>8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>4</left>
+                    <top>8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>8</left>
+                    <top>8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>12</left>
+                    <top>8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>CC4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>16</left>
+                    <top>8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>7A4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>20</left>
+                    <top>8</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>3E4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-20</left>
+                    <top>12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>2B4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-16</left>
+                    <top>12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>544F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-12</left>
+                    <top>12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>8D4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-8</left>
+                    <top>12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>CC4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-4</left>
+                    <top>12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>0</left>
+                    <top>12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>4</left>
+                    <top>12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>FF4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>8</left>
+                    <top>12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>CC4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>12</left>
+                    <top>12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>8D4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>16</left>
+                    <top>12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>544F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>20</left>
+                    <top>12</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>2B4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-16</left>
+                    <top>16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>324F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-12</left>
+                    <top>16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>544F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-8</left>
+                    <top>16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>7A4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-4</left>
+                    <top>16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>984F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>0</left>
+                    <top>16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>A34F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>4</left>
+                    <top>16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>984F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>8</left>
+                    <top>16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>7A4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>12</left>
+                    <top>16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>544F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>16</left>
+                    <top>16</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>324F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-12</left>
+                    <top>20</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>2B4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-8</left>
+                    <top>20</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>3E4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>-4</left>
+                    <top>20</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>4E4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>0</left>
+                    <top>20</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>544F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>4</left>
+                    <top>20</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>4E4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>8</left>
+                    <top>20</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>3E4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+                <control type="label">
+                    <left>12</left>
+                    <top>20</top>
+                    <width>385</width>
+                    <height>44</height>
+                    <font>Nav</font>
+                    <textcolor>2B4F5BFF</textcolor>
+                    <align>right</align>
+                    <textoffsetx>18</textoffsetx>
+                    <label>$INFO[Window.Property(AccountLabel)]</label>
+                </control>
+            </control>
+            <control type="button" id="306">
+                <left>1465</left>
+                <top>26</top>
+                <width>385</width>
+                <height>44</height>
+                <font>Nav</font>
+                <label>$INFO[Window.Property(AccountLabel)]</label>
+                <textcolor>FFB7BEC6</textcolor>
+                <focusedcolor>FFFFFFFF</focusedcolor>
+                <align>right</align>
+                <textoffsetx>18</textoffsetx>
+                <texturefocus>blank.png</texturefocus>
+                <texturenofocus>blank.png</texturenofocus>
+                <onleft>305</onleft>
+                <onright>301</onright>
+                <ondown>200</ondown>
+                <animation effect="zoom" start="100" end="103" center="auto" time="150" tween="sine" easing="out">Focus</animation>
+                <animation effect="zoom" start="103" end="100" center="auto" time="150" tween="sine" easing="in">Unfocus</animation>
+            </control>
+            <control type="multiimage" id="110">
+                <left>72</left>
+                <top>148</top>
+                <width>1280</width>
+                <height>268</height>
+                <aspectratio align="left" aligny="top">keep</aspectratio>
+                <imagepath>$INFO[Container(200).ListItem.Property(TitleArt)]</imagepath>
+                <timeperimage>4500</timeperimage>
+                <fadetime>0</fadetime>
+                <randomize>false</randomize>
+                <loop>yes</loop>
+                <pauseatend>1000</pauseatend>
+                <visible>[Integer.IsGreater(Container(200).NumItems,0)] + String.IsEmpty(Window.Property(GenrePanel))</visible>
+            </control>
+            <control type="label">
+                <left>76</left>
+                <top>148</top>
+                <width>1240</width>
+                <height>220</height>
+                <font>font30</font>
+                <textcolor>FFF5F7FA</textcolor>
+                <aligny>top</aligny>
+                <label>$INFO[Container(200).ListItem.Label]</label>
+                <visible>[Integer.IsGreater(Container(200).NumItems,0) + String.IsEmpty(Container(200).ListItem.Property(TitleArt))] + String.IsEmpty(Window.Property(GenrePanel))</visible>
+            </control>
+            <control type="multiimage" id="111">
+                <left>72</left>
+                <top>148</top>
+                <width>1280</width>
+                <height>268</height>
+                <aspectratio align="left" aligny="top">keep</aspectratio>
+                <imagepath>$INFO[Window.Property(HeroTitleArt)]</imagepath>
+                <timeperimage>4500</timeperimage>
+                <fadetime>0</fadetime>
+                <randomize>false</randomize>
+                <loop>yes</loop>
+                <pauseatend>1000</pauseatend>
+                <visible>[Integer.IsEqual(Container(200).NumItems,0)] + String.IsEmpty(Window.Property(GenrePanel))</visible>
+            </control>
+            <control type="label">
+                <left>76</left>
+                <top>148</top>
+                <width>1240</width>
+                <height>220</height>
+                <font>font30</font>
+                <textcolor>FFF5F7FA</textcolor>
+                <aligny>top</aligny>
+                <label>$INFO[Window.Property(HeroTitle)]</label>
+                <visible>[Integer.IsEqual(Container(200).NumItems,0) + String.IsEmpty(Window.Property(HeroTitleArt))] + String.IsEmpty(Window.Property(GenrePanel))</visible>
+            </control>
+            <control type="label">
+                <left>76</left>
+                <top>424</top>
+                <width>1200</width>
+                <height>36</height>
+                <font>HeroMeta</font>
+                <textcolor>FFC5CCD3</textcolor>
+                <label>$INFO[Container(200).ListItem.Property(Meta)]</label>
+                <visible>[Integer.IsGreater(Container(200).NumItems,0)] + String.IsEmpty(Window.Property(GenrePanel))</visible>
+            </control>
+            <control type="label">
+                <left>76</left>
+                <top>424</top>
+                <width>1200</width>
+                <height>36</height>
+                <font>HeroMeta</font>
+                <textcolor>FFC5CCD3</textcolor>
+                <label>$INFO[Window.Property(HeroMeta)]</label>
+                <visible>[Integer.IsEqual(Container(200).NumItems,0)] + String.IsEmpty(Window.Property(GenrePanel))</visible>
+            </control>
+            <control type="textbox" id="330">
+                <left>76</left>
+                <top>468</top>
+                <width>1080</width>
+                <height>156</height>
+                <font>Body</font>
+                <textcolor>FFD5DAE0</textcolor>
+                <align>left</align>
+                <autoscroll delay="2000" time="1500" repeat="3000">true</autoscroll>
+                <label>$INFO[Container(200).ListItem.Property(Plot)]</label>
+                <visible>[Integer.IsGreater(Container(200).NumItems,0)] + String.IsEmpty(Window.Property(GenrePanel))</visible>
+            </control>
+            <control type="textbox" id="333">
+                <left>76</left>
+                <top>468</top>
+                <width>1080</width>
+                <height>156</height>
+                <font>Body</font>
+                <textcolor>FFD5DAE0</textcolor>
+                <align>left</align>
+                <label>$INFO[Window.Property(HeroSynopsis)]</label>
+                <visible>[Integer.IsEqual(Container(200).NumItems,0)] + String.IsEmpty(Window.Property(GenrePanel))</visible>
+            </control>
+            <control type="label">
+                <left>76</left>
+                <top>648</top>
+                <width>1160</width>
+                <height>28</height>
+                <font>Section</font>
+                <textcolor>FFC5CCD3</textcolor>
+                <label>$INFO[Window.Property(Section)]</label>
+                <visible>String.IsEmpty(Window.Property(GenrePanel))</visible>
+            </control>
+            <control type="button" id="307">
+                <left>1504</left>
+                <top>620</top>
+                <width>310</width>
+                <height>52</height>
+                <label>$INFO[Window.Property(SeasonLabel)]</label>
+                <font>font13</font>
+                <textcolor>FFD5DAE0</textcolor>
+                <focusedcolor>FF000000</focusedcolor>
+                <texturefocus>white.png</texturefocus>
+                <texturenofocus>blank.png</texturenofocus>
+                <onleft>301</onleft>
+                <onright>301</onright>
+                <onup>301</onup>
+                <ondown>200</ondown>
+                <visible>[String.IsEqual(Window.Property(SeasonSwitchable),true)] + String.IsEmpty(Window.Property(GenrePanel))</visible>
+            </control>
+            <control type="label" id="335">
+                <left>76</left>
+                <top>1040</top>
+                <width>1768</width>
+                <height>28</height>
+                <font>Section</font>
+                <textcolor>FFD5DAE0</textcolor>
+                <label>$INFO[Window.Property(SectionNotice)]</label>
+                <visible>!String.IsEmpty(Window.Property(SectionNotice)) + String.IsEmpty(Window.Property(GenrePanel))</visible>
+            </control>
+            <control type="fixedlist" id="200">
+                <left>64</left>
+                <top>688</top>
+                <width>1820</width>
+                <height>372</height>
+                <orientation>horizontal</orientation>
+                <scrolltime>0</scrolltime>
+                <preloaditems>2</preloaditems>
+                <onleft>noop</onleft>
+                <onright>noop</onright>
+                <onup condition="String.IsEqual(Window.Property(Nav),home)">309</onup>
+                <onup condition="String.IsEqual(Window.Property(Nav),movies)">301</onup>
+                <onup condition="String.IsEqual(Window.Property(Nav),tv)">302</onup>
+                <onup condition="String.IsEqual(Window.Property(Nav),extras)">303</onup>
+                <onup condition="String.IsEqual(Window.Property(Nav),watchlist)">308</onup>
+                <onup condition="String.IsEmpty(Window.Property(Nav))">304</onup>
+                <visible>String.IsEmpty(Window.Property(GenrePanel))</visible>
+                <itemlayout width="420" height="360">
+                    <control type="image">
+                        <left>8</left>
+                        <top>16</top>
+                        <width>392</width>
+                        <height>220</height>
+                        <texture background="true">white.png</texture>
+                        <colordiffuse>FF000000</colordiffuse>
+                    </control>
+                    <control type="image">
+                        <left>8</left>
+                        <top>16</top>
+                        <width>392</width>
+                        <height>220</height>
+                        <texture background="true">$INFO[ListItem.Art(thumb)]</texture>
+                        <colordiffuse>C4FFFFFF</colordiffuse>
+                        <aspectratio>keep</aspectratio>
+                    </control>
+                    <control type="label">
+                        <left>10</left>
+                        <top>246</top>
+                        <width>388</width>
+                        <height>32</height>
+                        <font>Card</font>
+                        <label>$INFO[ListItem.Label]</label>
+                        <textcolor>FFB7BEC6</textcolor>
+                    </control>
+                    <control type="label">
+                        <left>10</left>
+                        <top>278</top>
+                        <width>388</width>
+                        <height>28</height>
+                        <font>Meta</font>
+                        <label>$INFO[ListItem.Property(CardMeta)]</label>
+                        <textcolor>FF969EA6</textcolor>
+                    </control>
+                    <control type="label">
+                        <left>10</left><top>308</top><width>388</width><height>28</height>
+                        <font>Meta</font><textcolor>FFE7EDF1</textcolor>
+                        <label>$INFO[ListItem.Property(ProgressLabel)]</label>
+                        <visible>!String.IsEmpty(ListItem.Property(ProgressLabel))</visible>
+                    </control>
+                    <control type="progress">
+                        <left>10</left>
+                        <top>228</top>
+                        <width>388</width>
+                        <height>5</height>
+                        <info>ListItem.PercentPlayed</info>
+                        <visible>Integer.IsGreater(ListItem.PercentPlayed,0)</visible>
+                        <texturebg>grey.png</texturebg>
+                        <midtexture>white.png</midtexture>
+                    </control>
+                </itemlayout>
+                <focusedlayout width="420" height="360">
+                    <control type="image">
+                        <left>8</left>
+                        <top>16</top>
+                        <width>392</width>
+                        <height>220</height>
+                        <texture background="true">white.png</texture>
+                        <colordiffuse>FF000000</colordiffuse>
+                    </control>
+                    <control type="image">
+                        <left>8</left>
+                        <top>16</top>
+                        <width>392</width>
+                        <height>220</height>
+                        <texture background="true">$INFO[ListItem.Art(thumb)]</texture>
+                        <colordiffuse>FFFFFFFF</colordiffuse>
+                        <aspectratio>keep</aspectratio>
+                    </control>
+                    <control type="image">
+                        <left>3</left>
+                        <top>11</top>
+                        <width>402</width>
+                        <height>6</height>
+                        <texture background="true">white.png</texture>
+                        <colordiffuse>FFFFFFFF</colordiffuse>
+                        <visible>Control.HasFocus(200)</visible>
+                    </control>
+                    <control type="image">
+                        <left>3</left>
+                        <top>235</top>
+                        <width>402</width>
+                        <height>6</height>
+                        <texture background="true">white.png</texture>
+                        <colordiffuse>FFFFFFFF</colordiffuse>
+                        <visible>Control.HasFocus(200)</visible>
+                    </control>
+                    <control type="image">
+                        <left>3</left>
+                        <top>11</top>
+                        <width>6</width>
+                        <height>230</height>
+                        <texture background="true">white.png</texture>
+                        <colordiffuse>FFFFFFFF</colordiffuse>
+                        <visible>Control.HasFocus(200)</visible>
+                    </control>
+                    <control type="image">
+                        <left>399</left>
+                        <top>11</top>
+                        <width>6</width>
+                        <height>230</height>
+                        <texture background="true">white.png</texture>
+                        <colordiffuse>FFFFFFFF</colordiffuse>
+                        <visible>Control.HasFocus(200)</visible>
+                    </control>
+                    <control type="label">
+                        <left>10</left>
+                        <top>246</top>
+                        <width>388</width>
+                        <height>32</height>
+                        <font>Card</font>
+                        <label>$INFO[ListItem.Label]</label>
+                        <textcolor>FFFFFFFF</textcolor>
+                    </control>
+                    <control type="label">
+                        <left>10</left>
+                        <top>278</top>
+                        <width>388</width>
+                        <height>28</height>
+                        <font>Meta</font>
+                        <label>$INFO[ListItem.Property(CardMeta)]</label>
+                        <textcolor>FFD5DAE0</textcolor>
+                    </control>
+                    <control type="label">
+                        <left>10</left><top>308</top><width>388</width><height>28</height>
+                        <font>Meta</font><textcolor>FFE7EDF1</textcolor>
+                        <label>$INFO[ListItem.Property(ProgressLabel)]</label>
+                        <visible>!String.IsEmpty(ListItem.Property(ProgressLabel))</visible>
+                    </control>
+                    <control type="progress">
+                        <left>10</left>
+                        <top>228</top>
+                        <width>388</width>
+                        <height>5</height>
+                        <info>ListItem.PercentPlayed</info>
+                        <visible>Integer.IsGreater(ListItem.PercentPlayed,0)</visible>
+                        <texturebg>grey.png</texturebg>
+                        <midtexture>white.png</midtexture>
+                    </control>
+                </focusedlayout>
+                <focusposition>0</focusposition>
+                <ondown>noop</ondown>
+            </control>
+            <control type="group" id="409">
+                <visible>String.IsEqual(Window.Property(GenrePanel),1)</visible>
+                <control type="label">
+                    <left>84</left>
+                    <top>112</top>
+                    <width>1700</width>
+                    <height>50</height>
+                    <font>HeroSmall</font>
+                    <label>$INFO[Window.Property(GenreHeading)]</label>
+                    <visible>String.IsEqual(Window.Property(Nav),extras)</visible>
+                    <textcolor>FFFFFFFF</textcolor>
+                </control>
+                <control type="fixedlist" id="410">
+                    <left>0</left>
+                    <top>120</top>
+                    <width>1920</width>
+                    <height>880</height>
+                    <orientation>horizontal</orientation>
+                    <scrolltime tween="cubic" easing="out">320</scrolltime>
+                    <preloaditems>2</preloaditems>
+                    <focusposition>1</focusposition>
+                    <startmovement>0</startmovement>
+                    <endmovement>0</endmovement>
+                    <onleft>noop</onleft>
+                    <onright>noop</onright>
+                    <ondown>noop</ondown>
+                    <onup condition="String.IsEqual(Window.Property(Nav),movies)">301</onup>
+                    <onup condition="String.IsEqual(Window.Property(Nav),tv)">302</onup>
+                    <onup condition="String.IsEqual(Window.Property(Nav),extras)">303</onup>
+                    <itemlayout width="160" height="880" condition="!String.IsEqual(Window.Property(Nav),extras)">
+                        <control type="image">
+                            <left>0</left>
+                            <top>0</top>
+                            <width>160</width>
+                            <height>880</height>
+                            <texture background="true">$INFO[ListItem.Art(fanart)]</texture>
+                            <colordiffuse>FF565656</colordiffuse>
+                            <aspectratio>scale</aspectratio>
+                        </control>
+                        <control type="image">
+                            <left>0</left>
+                            <top>0</top>
+                            <width>160</width>
+                            <height>880</height>
+                            <texture background="true">white.png</texture>
+                            <colordiffuse>C9000000</colordiffuse>
+                        </control>
+                        <control type="image">
+                            <left>0</left>
+                            <top>0</top>
+                            <width>1</width>
+                            <height>880</height>
+                            <texture background="true">white.png</texture>
+                            <colordiffuse>4DFFFFFF</colordiffuse>
+                        </control>
+                        <control type="image">
+                            <left>159</left>
+                            <top>0</top>
+                            <width>1</width>
+                            <height>880</height>
+                            <texture background="true">white.png</texture>
+                            <colordiffuse>4DFFFFFF</colordiffuse>
+                        </control>
+                        <control type="image">
+                            <left>34</left>
+                            <top>70</top>
+                            <width>92</width>
+                            <height>730</height>
+                            <texture background="true">$INFO[ListItem.Property(PanelSpine)]</texture>
+                            <colordiffuse>FFFFFFFF</colordiffuse>
+                            <aspectratio align="center" aligny="center">keep</aspectratio>
+                        </control>
+                    </itemlayout>
+                    <focusedlayout width="1600" height="880" condition="!String.IsEqual(Window.Property(Nav),extras)">
+                        <control type="group">
+                            <control type="group">
+                                <control type="image">
+                                    <left>0</left>
+                                    <top>0</top>
+                                    <width>1600</width>
+                                    <height>880</height>
+                                    <texture background="true">white.png</texture>
+                                    <colordiffuse>FF000000</colordiffuse>
+                                </control>
+                                <control type="image">
+                                    <left>0</left>
+                                    <top>0</top>
+                                    <width>1600</width>
+                                    <height>880</height>
+                                    <texture background="true">$INFO[ListItem.Art(fanart)]</texture>
+                                    <colordiffuse>FFACACAC</colordiffuse>
+                                    <aspectratio>scale</aspectratio>
+                                </control>
+                                <control type="image">
+                                    <left>0</left>
+                                    <top>0</top>
+                                    <width>1600</width>
+                                    <height>880</height>
+                                    <texture background="true">white.png</texture>
+                                    <colordiffuse>3F000000</colordiffuse>
+                                </control>
+                                <control type="image">
+                                    <left>48</left>
+                                    <top>853</top>
+                                    <width>1504</width>
+                                    <height>4</height>
+                                    <texture background="true">white.png</texture>
+                                    <colordiffuse>FFFFFFFF</colordiffuse>
+                                    <visible>Control.HasFocus(410)</visible>
+                                </control>
+                                <animation effect="zoom" start="100,100" end="110,100" center="0,0" time="0" condition="String.IsEqual(ListItem.Property(PanelKey),Container(410).ListItem.Property(PanelKey)) + [Integer.IsEqual(Container(410).CurrentItem,1) | String.IsEqual(Container(410).CurrentItem,Container(410).NumItems)]">Conditional</animation>
+                                <animation effect="slide" start="0,0" end="-160,0" time="0" condition="String.IsEqual(ListItem.Property(PanelKey),Container(410).ListItem.Property(PanelKey)) + Integer.IsEqual(Container(410).CurrentItem,1)">Conditional</animation>
+                            </control>
+                            <control type="image">
+                                <left>80</left>
+                                <top>120</top>
+                                <width>1440</width>
+                                <height>600</height>
+                                <texture background="true">$INFO[ListItem.Property(PanelTitle)]</texture>
+                                <colordiffuse>FFFFFFFF</colordiffuse>
+                                <aspectratio align="center" aligny="center">keep</aspectratio>
+                                <animation effect="slide" start="0,0" end="-80,0" time="0" condition="String.IsEqual(ListItem.Property(PanelKey),Container(410).ListItem.Property(PanelKey)) + Integer.IsEqual(Container(410).CurrentItem,1)">Conditional</animation>
+                                <animation effect="slide" start="0,0" end="80,0" time="0" condition="String.IsEqual(ListItem.Property(PanelKey),Container(410).ListItem.Property(PanelKey)) + String.IsEqual(Container(410).CurrentItem,Container(410).NumItems)">Conditional</animation>
+                            </control>
+                            <control type="label">
+                                <left>80</left>
+                                <top>300</top>
+                                <width>1440</width>
+                                <height>80</height>
+                                <font>font30</font>
+                                <align>center</align>
+                                <label>$INFO[ListItem.Label]</label>
+                                <visible>String.IsEmpty(ListItem.Property(PanelTitle))</visible>
+                                <animation effect="slide" start="0,0" end="-80,0" time="0" condition="String.IsEqual(ListItem.Property(PanelKey),Container(410).ListItem.Property(PanelKey)) + Integer.IsEqual(Container(410).CurrentItem,1)">Conditional</animation>
+                                <animation effect="slide" start="0,0" end="80,0" time="0" condition="String.IsEqual(ListItem.Property(PanelKey),Container(410).ListItem.Property(PanelKey)) + String.IsEqual(Container(410).CurrentItem,Container(410).NumItems)">Conditional</animation>
+                            </control>
+                            <animation effect="zoom" start="10.0000,100" end="100,100" center="0,0" time="320" tween="cubic" easing="out" condition="Control.HasFocus(410) + String.IsEmpty(Window.Property(GenreEntryFocus))">Focus</animation>
+                            <animation effect="zoom" start="100,100" end="10.0000,100" center="0,0" time="320" tween="cubic" easing="out" condition="Control.HasFocus(410) + String.IsEmpty(Window.Property(GenreEntryFocus))">UnFocus</animation>
+                        </control>
+                    </focusedlayout>
+                    <visible>!String.IsEqual(Window.Property(Nav),extras)</visible>
+                </control>
+                <control type="panel" id="415">
+                    <left>72</left>
+                    <top>330</top>
+                    <width>1776</width>
+                    <height>382</height>
+                    <orientation>horizontal</orientation>
+                    <scrolltime>160</scrolltime>
+                    <onleft>noop</onleft>
+                    <onright>noop</onright>
+                    <ondown>noop</ondown>
+                    <onup condition="String.IsEqual(Window.Property(Nav),movies)">301</onup>
+                    <onup condition="String.IsEqual(Window.Property(Nav),tv)">302</onup>
+                    <onup condition="String.IsEqual(Window.Property(Nav),extras)">303</onup>
+                    <itemlayout width="560" height="374">
+                        <control type="image">
+                            <left>16</left>
+                            <top>16</top>
+                            <width>528</width>
+                            <height>297</height>
+                            <texture background="true">white.png</texture>
+                            <colordiffuse>FF000000</colordiffuse>
+                        </control>
+                        <control type="image">
+                            <left>16</left>
+                            <top>16</top>
+                            <width>528</width>
+                            <height>297</height>
+                            <texture background="true">$INFO[ListItem.Art(thumb)]</texture>
+                            <colordiffuse>FFFFFFFF</colordiffuse>
+                            <aspectratio>keep</aspectratio>
+                        </control>
+                        <control type="group">
+                            <visible>!String.IsEmpty(ListItem.Property(GridLabel))</visible>
+                            <control type="image">
+                                <left>16</left>
+                                <top>249</top>
+                                <width>528</width>
+                                <height>64</height>
+                                <texture background="true">white.png</texture>
+                                <colordiffuse>CF000000</colordiffuse>
+                            </control>
+                            <control type="label">
+                                <left>28</left>
+                                <top>249</top>
+                                <width>504</width>
+                                <height>64</height>
+                                <font>font30</font>
+                                <align>center</align>
+                                <label>$INFO[ListItem.Property(GridLabel)]</label>
+                                <textcolor>FFFFFFFF</textcolor>
+                            </control>
+                        </control>
+                        <control type="label">
+                            <left>16</left>
+                            <top>330</top>
+                            <width>528</width>
+                            <height>32</height>
+                            <font>font16</font>
+                            <label>$INFO[ListItem.Property(Caption)]</label>
+                            <textcolor>FFC5CCD3</textcolor>
+                            <visible>String.IsEqual(Window.Property(Nav),extras)</visible>
+                        </control>
+                    </itemlayout>
+                    <focusedlayout width="560" height="374">
+                        <control type="image">
+                            <left>8</left>
+                            <top>8</top>
+                            <width>544</width>
+                            <height>313</height>
+                            <texture background="true">white.png</texture>
+                            <colordiffuse>FFFFFFFF</colordiffuse>
+                        </control>
+                        <control type="image">
+                            <left>16</left>
+                            <top>16</top>
+                            <width>528</width>
+                            <height>297</height>
+                            <texture background="true">white.png</texture>
+                            <colordiffuse>FF000000</colordiffuse>
+                        </control>
+                        <control type="image">
+                            <left>16</left>
+                            <top>16</top>
+                            <width>528</width>
+                            <height>297</height>
+                            <texture background="true">$INFO[ListItem.Art(thumb)]</texture>
+                            <colordiffuse>FFFFFFFF</colordiffuse>
+                            <aspectratio>keep</aspectratio>
+                        </control>
+                        <control type="group">
+                            <visible>!String.IsEmpty(ListItem.Property(GridLabel))</visible>
+                            <control type="image">
+                                <left>16</left>
+                                <top>249</top>
+                                <width>528</width>
+                                <height>64</height>
+                                <texture background="true">white.png</texture>
+                                <colordiffuse>CF000000</colordiffuse>
+                            </control>
+                            <control type="label">
+                                <left>28</left>
+                                <top>249</top>
+                                <width>504</width>
+                                <height>64</height>
+                                <font>font30</font>
+                                <align>center</align>
+                                <label>$INFO[ListItem.Property(GridLabel)]</label>
+                                <textcolor>FFFFFFFF</textcolor>
+                            </control>
+                        </control>
+                        <control type="label">
+                            <left>16</left>
+                            <top>330</top>
+                            <width>528</width>
+                            <height>32</height>
+                            <font>font16</font>
+                            <label>$INFO[ListItem.Property(Caption)]</label>
+                            <textcolor>FFC5CCD3</textcolor>
+                            <visible>String.IsEqual(Window.Property(Nav),extras)</visible>
+                        </control>
+                    </focusedlayout>
+                    <focusposition>0</focusposition>
+                    <visible>String.IsEqual(Window.Property(Nav),extras)</visible>
+                </control>
+                <control type="textbox">
+                    <left>84</left>
+                    <top>1010</top>
+                    <width>1700</width>
+                    <height>50</height>
+                    <font>Meta</font>
+                    <label>$INFO[Window.Property(GenreMessage)]</label>
+                    <textcolor>FFD5DAE0</textcolor>
+                </control>
+            </control>
+            <control type="group" id="411">
+                <left>1784</left>
+                <top>644</top>
+                <width>22</width>
+                <height>16</height>
+                <visible>Control.IsVisible(307) + String.IsEmpty(Window.Property(GenrePanel)) + !Control.HasFocus(307)</visible>
+                <control type="image">
+                    <left>0</left>
+                    <top>0</top>
+                    <width>12</width>
+                    <height>2</height>
+                    <texture>white.png</texture>
+                    <colordiffuse>FFFFFFFF</colordiffuse>
+                    <animation effect="rotate" start="45" end="45" center="auto" time="0" condition="true">Conditional</animation>
+                </control>
+                <control type="image">
+                    <left>9</left>
+                    <top>0</top>
+                    <width>12</width>
+                    <height>2</height>
+                    <texture>white.png</texture>
+                    <colordiffuse>FFFFFFFF</colordiffuse>
+                    <animation effect="rotate" start="-45" end="-45" center="auto" time="0" condition="true">Conditional</animation>
+                </control>
+            </control>
+            <control type="group">
+                <left>1784</left>
+                <top>644</top>
+                <width>22</width>
+                <height>16</height>
+                <visible>Control.IsVisible(307) + String.IsEmpty(Window.Property(GenrePanel)) + Control.HasFocus(307)</visible>
+                <control type="image">
+                    <left>0</left>
+                    <top>0</top>
+                    <width>12</width>
+                    <height>2</height>
+                    <texture>white.png</texture>
+                    <colordiffuse>FF000000</colordiffuse>
+                    <animation effect="rotate" start="45" end="45" center="auto" time="0" condition="true">Conditional</animation>
+                </control>
+                <control type="image">
+                    <left>9</left>
+                    <top>0</top>
+                    <width>12</width>
+                    <height>2</height>
+                    <texture>white.png</texture>
+                    <colordiffuse>FF000000</colordiffuse>
+                    <animation effect="rotate" start="-45" end="-45" center="auto" time="0" condition="true">Conditional</animation>
+                </control>
+            </control>
+            <control type="image" id="9901">
+                <left>0</left><top>0</top><width>1920</width><height>1080</height>
+                <texture>splash.png</texture>
+                <visible>String.IsEqual(Window.Property(StartupSplash),1)</visible>
+            </control>
+            <control type="label" id="9902">
+                <left>160</left><top>990</top><width>1600</width><height>56</height>
+                <font>font30</font><textcolor>FFFFFFFF</textcolor><align>center</align>
+                <label>$INFO[Window.Property(StartupNotice)]</label>
+                <visible>String.IsEqual(Window.Property(StartupSplash),1) + !String.IsEmpty(Window.Property(StartupNotice))</visible>
+            </control>
+        </control>
+    </controls>
+</window>
