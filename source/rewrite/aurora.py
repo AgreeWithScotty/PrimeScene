@@ -286,6 +286,15 @@ def _hero_art(info):
     return _fit_art(info.get('fanart') or _rail_art(info), _HERO_ART)
 
 
+def _content_artwork_requests(rows):
+    """Fill the visible four cards before fetching large adjacent hero images."""
+    infos=[row.get('info') or {} for row in rows[:10]]
+    thumbs=[_fit_art(_rail_art(info),_CARD_ART) for info in infos]
+    return list(dict.fromkeys(url for url in (thumbs[:4]
+        +([_hero_art(infos[0])] if infos else [])+thumbs[4:]
+        +[_hero_art(info) for info in infos[1:3]]) if url))
+
+
 def _play_url(url):
     return isinstance(url, str) and 'mode=PlayVideo' in url
 
@@ -1299,6 +1308,7 @@ class AuroraHome(xbmcgui.WindowXML):
             return
         if self.rows:
             self.views[(self.path, self.query)] = {'rows': list(self.rows), 'items': list(self.items),
+                'catalog_snapshot_at':getattr(self,'_catalog_snapshot_at',0),
                 'next': self.next_path or self.pending_path, 'prefetch_at': self.prefetch_at, 'selected': self._selected_index(),
                 'series': deepcopy(self.series_context),
                 'pagination_unavailable':getattr(self,'_personal_pagination_unavailable',False)}
@@ -1362,6 +1372,7 @@ class AuroraHome(xbmcgui.WindowXML):
             self._catalog_refresh_generation=token if refreshing_watchlist else None
             self._progress_refresh_generation=token if refreshing_progress else None
             self._navigation_started = monotonic()
+            self._catalog_snapshot_at=0
             if series_changed:self.views.pop((path,query),None)
             cached = self.views.get((path, query)) if path!='__watching__' and not retaining_cards else None
             if cached and cached.get('pagination_unavailable') and path!='__prime_watchlist__':cached=None
@@ -1417,6 +1428,7 @@ class AuroraHome(xbmcgui.WindowXML):
             self._replace_rail = False
             with self.lock:
                 self.rows, self.items = list(cached['rows']), list(cached['items'])
+                self._catalog_snapshot_at=cached.get('catalog_snapshot_at',0)
                 self.row_keys = {row.get('url') for row in self.rows}
                 self.next_path, self.prefetch_at = cached['next'], cached['prefetch_at']
                 self.busy = False
@@ -1430,6 +1442,12 @@ class AuroraHome(xbmcgui.WindowXML):
                               'native_items_reused':True,'fresh_refresh_pending':self.loader is not None and self.loader.handles(path),
                               'elapsed_ms': round((monotonic() - self._navigation_started) * 1000), 'result': 'success'})
             if self.loader is not None and self.loader.handles(path):
+                snapshot=self.loader.current_snapshot(path)
+                if snapshot is not None and snapshot==self._catalog_snapshot_at:
+                    self.performance({'event':'navigation_current_snapshot_reused','stage':'first_cards',
+                        'generation':token,'cards':len(self.rows),'network_requests':0,
+                        'paging_retained':bool(self.next_path),'result':'success'})
+                    return
                 self._catalog_refresh_generation=token;self.next_path=None;self.busy=True
                 if path=='__prime_watchlist__':
                     # The rendered preview is reusable; its regional paging is
@@ -1438,7 +1456,7 @@ class AuroraHome(xbmcgui.WindowXML):
                     loader=self.loader;future=loader.request(path,refresh=True)
                     future.add_done_callback(lambda result:self._personal_ready(token,path,loader,result))
                     return
-                future=self.loader.request(path,refresh=True)
+                future=self.loader.request(path)
                 future.add_done_callback(lambda result:self._cached_refresh_ready(token,path,result))
             return
         # Only a refresh of the same live list retains its own cards.
@@ -1457,7 +1475,6 @@ class AuroraHome(xbmcgui.WindowXML):
                 self._publish(token,prefetched)
                 if path=='__watching__':self._progress_refresh_generation=token
                 else:self._catalog_refresh_generation=token
-                if path=='__prime_watchlist__':self.setProperty('SectionNotice','Refreshing Watchlist…')
                 self.performance({'event':'navigation_preload_bound','stage':'first_cards',
                     'generation':token,'cards':len(self.rows),
                     'cache_age_seconds':prefetched.get('_cache_age_seconds'),'fresh_refresh_pending':True,
@@ -1471,7 +1488,7 @@ class AuroraHome(xbmcgui.WindowXML):
                 future.add_done_callback(lambda result:self._personal_ready(token,path,loader,result))
                 return
             if prefetched:
-                future=self.loader.request(path,refresh=True)
+                future=self.loader.request(path)
                 future.add_done_callback(lambda result:self._cached_refresh_ready(token,path,result))
                 return
         self.jobs.put((token, path, query, selection))
@@ -1627,6 +1644,7 @@ class AuroraHome(xbmcgui.WindowXML):
         with self.lock:
             if self.stop.is_set() or token != self.generation:
                 return
+            if packet.get('_catalog_snapshot_at'):self._catalog_snapshot_at=packet['_catalog_snapshot_at']
             staged = []
             seen = set(self.row_keys)
             for row in packet.get('rows') or []:
@@ -1707,6 +1725,7 @@ class AuroraHome(xbmcgui.WindowXML):
         started=monotonic()
         with self.lock:
             if token!=self.generation or self.stop.is_set():return
+            if packet.get('_catalog_snapshot_at'):self._catalog_snapshot_at=packet['_catalog_snapshot_at']
             selected=self._selected_index();focus=self.getFocusId()
             selected_url=self.rows[selected].get('url') if selected<len(self.rows) else None
             rows=[];seen=set();previous={row.get('url'):row for row in self.rows}
@@ -2194,12 +2213,7 @@ class AuroraHome(xbmcgui.WindowXML):
                 self.stop.wait(0.1)
                 continue
             try:
-                urls = []
-                for offset, (_position, row, _item_ref) in enumerate(nearby):
-                    info = row.get('info') or {}
-                    urls.append(_fit_art(_rail_art(info), _CARD_ART))
-                    if offset < 3:
-                        urls.append(_hero_art(info))
+                urls = _content_artwork_requests([row for _,row,_ in nearby])
                 if self.image_cache is not None:
                     self.image_cache.warm([url for url in urls if url],priority=True)
                 for offset, (position, row, item) in enumerate(nearby):
@@ -2254,6 +2268,10 @@ class AuroraHome(xbmcgui.WindowXML):
 
     def _catalog_preload_ready(self,path,packet):
         if self.stop.is_set() or not packet.get('rows'):return
+        if self.image_cache is not None:
+            visible=(path==self.path and self.genre_owner is None)
+            focused=self.genre_owner is not None and self.loader is not None and path==self.loader.focus_path
+            self.image_cache.warm(_content_artwork_requests(packet['rows']),priority=visible or focused)
         try:self.preloaded_catalogs.put_nowait((path,packet))
         except Full:
             self.performance({'event':'catalog_visual_preload_skipped','stage':'preload_artwork',
@@ -2263,11 +2281,9 @@ class AuroraHome(xbmcgui.WindowXML):
         try:path,packet=self.preloaded_catalogs.get_nowait()
         except Empty:return
         if self.stop.is_set() or self.loader is None or not self.loader.current():return
-        started=monotonic();rows=(packet.get('rows') or [])[:10];urls=[];fresh=set()
+        started=monotonic();rows=(packet.get('rows') or [])[:10];urls=_content_artwork_requests(rows);fresh=set()
         for index,row in enumerate(rows):
             info=row.get('info') or {};fresh.update(self._note_artwork(info))
-            urls.append(_fit_art(_rail_art(info),_CARD_ART))
-            if index<2:urls.append(_hero_art(info))
         if path.startswith('__recent__/') and rows:
             self._recent_tile_backdrop(path,rows[0].get('info') or {})
         if fresh:
@@ -2276,7 +2292,9 @@ class AuroraHome(xbmcgui.WindowXML):
                 with (Path(self.g.DATA_PATH)/'account-artwork.jsonl').open('a',encoding='utf-8') as output:
                     output.write(''.join(dumps(value)+'\n' for value in fresh))
             persist_if_current(self.g.DATA_PATH,self.account_generation,track)
-        if self.image_cache is not None:self.image_cache.warm([url for url in urls if url],priority=path==self.loader.focus_path)
+        if self.image_cache is not None:self.image_cache.warm([url for url in urls if url],
+            priority=(self.genre_owner is not None and path==self.loader.focus_path) or
+                (path==self.path and self.genre_owner is None))
         # Listing descriptions are already in the exact cached packet. Prepare
         # its leading title plate while the genre selector is still visible.
         if rows and self.genre_owner is not None:
@@ -2303,7 +2321,7 @@ class AuroraHome(xbmcgui.WindowXML):
         if self._genre_focus is None or self._genre_focus[0]!=path:
             self._genre_focus=(path,now);return
         if now-self._genre_focus[1]>=.1:
-            adjacent=tuple(row['path'] for row in self._genre_rows[index+1:index+2])
+            adjacent=tuple(row['path'] for row in self._genre_rows[index+1:index+3])
             self.loader.preload_focus(path,adjacent)
 
     def _warm_genre_backdrops(self):

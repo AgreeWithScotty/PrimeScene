@@ -66,8 +66,10 @@ class CatalogGateway:
         self.connections=CatalogConnections(lambda:current_account(self.g.DATA_PATH,self.epoch))
         self.personal_routes={}
         self.recent_discovery={}
+        self.genre_routes={}
 
     def close(self):
+        self.genre_routes.clear()
         self.recent_discovery.clear()
         self.connections.close();self.personal_routes.clear()
         self.public_pages.clear();self.continuations.clear();self.continuation_paths.clear();self.details.clear()
@@ -289,13 +291,16 @@ class CatalogGateway:
         if not self._active(active):
             return None
         observe = self._observe(active)
-        key = (self.epoch, page, continuation_identity(continuation))
+        from .public_catalog import PAGES
+        common_prime=(page in ('movies','tv') and continuation is None and PAGES['movies']==PAGES['tv'])
+        key = (self.epoch, 'prime_storefront' if common_prime else page, continuation_identity(continuation))
         if page in ('watching','watchlist'): self.public_pages.pop(key,None)
         cached = self.public_pages.get(key) if page not in ('watching','watchlist') else None
-        if cached and monotonic() - cached[0] < 120:
+        provider_reused=bool(cached and 0<=monotonic()-cached[0]<120)
+        if provider_reused:
             result = cached[1]
             observe({'event': 'catalog_cache_hit', 'section': page, 'cards': len(result.cards),
-                     'has_next': bool(result.next_url or result.next_request)})
+                     'has_next': bool(result.next_url or result.next_request),'shared_movies_tv_source':common_prime})
         else:
             from . import prime_signin, session_store
             jar = None
@@ -321,7 +326,7 @@ class CatalogGateway:
                             'age_seconds':round(monotonic()-remembered[0]),'result':'started'})
                     try:
                         result = fetch_page('purchases' if page.startswith('purchased_') else page,
-                            opener=opener, continuation=selected, observer=observe)
+                            opener=opener, continuation=selected, observer=observe,genre_routes=self.genre_routes)
                     except Exception as error:
                         if not direct or isinstance(error,CatalogSigninRequired) or not self._active(active):raise
                         self.personal_routes.pop(page,None)
@@ -424,6 +429,8 @@ class CatalogGateway:
                  'pagination_unavailable':result.pagination_unavailable,
                  'has_next': bool(next_path), 'result': 'partial' if result.pagination_unavailable else 'success'})
         return {'rows': rows, 'next': next_path, 'library_confirmed': result.library_confirmed,
+                '_provider_page_reused':provider_reused,
+                '_confirmed_watchlist_entry':result.entry_url if page=='watchlist' and result.watchlist_confirmed else None,
                 'watchlist_confirmed':result.watchlist_confirmed,
                 'empty_confirmed':empty_confirmed,
                 'personal_schema':2 if personal else None,

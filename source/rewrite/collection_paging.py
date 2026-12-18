@@ -37,12 +37,15 @@ def valid_request(value):
         and isinstance(payload.get('dynamicFeatures',[]),list)
         and all(isinstance(x,str) and len(x)<200 for x in payload.get('dynamicFeatures',[])))
 
-def discover(data,content_type,address,observe,scope=None):
+def discover(data,content_type,address,observe,scope=None,*,documents=None):
     from .provider_documents import read_documents,objects,page_contexts
     from .home_catalog import is_progress_collection
     from .public_catalog import _emit
     report=lambda event:_emit(observe,event)
-    docs,_,_=read_documents(data,content_type)
+    if documents is None:docs,_,_=read_documents(data,content_type)
+    else:docs=documents
+    report({'event':'collection_document_reuse','stage':'collection_discovery',
+        'reused_parsed_documents':documents is not None,'documents':len(docs),'result':'success'})
     contexts=list(page_contexts(docs))
     # Some regional/personal documents place the collection outside .body.
     # Borrow metadata only when there is one unambiguous declared value.
