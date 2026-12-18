@@ -1,0 +1,84 @@
+{
+  "version": "0.2.82",
+  "sha256": "6b612c798375fda73b2467159add700d027428628a63b89f585deb16e920fa9c",
+  "bytes": 7413204,
+  "files": 194,
+  "changed_files": [
+    "plugin.video.primeinterface/README.md",
+    "plugin.video.primeinterface/addon.xml",
+    "plugin.video.primeinterface/changelog.txt",
+    "plugin.video.primeinterface/resources/lib/aurora.py",
+    "plugin.video.primeinterface/resources/lib/browse_tiles.py",
+    "plugin.video.primeinterface/resources/lib/catalog_gateway.py",
+    "plugin.video.primeinterface/resources/lib/navigation.py",
+    "plugin.video.primeinterface/resources/lib/playback_engine.py",
+    "plugin.video.primeinterface/resources/lib/recent_catalog.py",
+    "plugin.video.primeinterface/resources/native/windows-x64/chrome-cdm/ADAPTER-SOURCE.zip",
+    "plugin.video.primeinterface/resources/native/windows-x64/chrome-cdm/bridge.json",
+    "plugin.video.primeinterface/resources/native/windows-x64/chrome-cdm/widevinecdm.dll"
+  ],
+  "added_files": [
+    "plugin.video.primeinterface/resources/lib/recent_catalog.py"
+  ],
+  "removed_files": [],
+  "kodi_ui_outcome_observed": false,
+  "mocked_provider_or_kodi_tests": false,
+  "actual_recent_continuations": {
+    "attempt": "4f2d423318f9aa9d",
+    "provider_response_mocked": false,
+    "account_modified": false,
+    "media_played": false,
+    "result": "actual_recent_continuations_passed",
+    "sections": [
+      {
+        "section": "movies",
+        "initial_provider_cards": 20,
+        "initial_prime_cards": 20,
+        "next_provider_cards": 40,
+        "next_prime_cards": 40,
+        "has_following_page": false,
+        "repeated_discovery_requests": 0
+      },
+      {
+        "section": "tv",
+        "initial_provider_cards": 20,
+        "initial_prime_cards": 18,
+        "next_provider_cards": 40,
+        "next_prime_cards": 35,
+        "has_following_page": false,
+        "repeated_discovery_requests": 0
+      }
+    ],
+    "provider_requests": 2
+  },
+  "actual_hd_decoder_resets": {
+    "attempt": "b7b62029d6ed4db6",
+    "result": "actual_hd_frames_after_three_decoder_resets",
+    "provider_response_mocked": false,
+    "genuine_google_cdm": true,
+    "license_granted": true,
+    "frames": 4,
+    "width": 1920,
+    "height": 800,
+    "same_real_keyframe_repeated": true,
+    "forward_backward_media_positions_tested": false,
+    "native_kodi_rendering_tested": false,
+    "reset_dispatch_ms": [
+      0,
+      0,
+      0
+    ],
+    "reset_to_first_frame_ms": [
+      0,
+      16,
+      16
+    ],
+    "native_operation_timeouts": 0,
+    "adapter_sha256": "b06a8bad63b746a00c6b9948120baf615d79091d61981a99c6f8555774697313",
+    "open_source_archive_sha256": "371d427238cd7f6d8104c5e3d3582a80665243707ed458c3d5bc24d35569d365",
+    "helper_sha256": "c001f9656d0bf76c722eabf81711ae735eb7e3fc141ca150db73aca97765bdc8",
+    "helper_changed": false,
+    "kodi_modified": false,
+    "google_runtime_modified": false
+  }
+}

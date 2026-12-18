@@ -7,11 +7,13 @@ from pathlib import Path
 from secrets import token_hex
 from threading import Event, Lock, RLock
 from time import monotonic, time
+from urllib.parse import unquote_plus
 
 from .account_state import account_epoch, current_account, persist_if_current
-from .catalog_gateway import CatalogGateway
+from .catalog_gateway import CatalogGateway,STOREFRONT_PAGES
 from .prime_diagnostics import DiagnosticLog, exception_details
 from .public_catalog import STOREFRONT_HOSTS, safe_url
+from .device_resources import resource_budget
 
 ROOTS = ('__watching__', '__prime_movies__', '__prime_tv__', '__prime_sports__', '__service_directory__',
     '__prime_purchases__','__prime_watchlist__','__purchases__/movies','__purchases__/tv','__recent__/movies','__recent__/tv')
@@ -28,14 +30,19 @@ class StorefrontLoader:
         self.epoch = account_epoch(g.DATA_PATH)
         self.stop = Event()
         self.lock = RLock()
-        self.pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix='PrimePages')
-        self.background = ThreadPoolExecutor(max_workers=2, thread_name_prefix='PrimePreload')
-        self.preview = ThreadPoolExecutor(max_workers=2, thread_name_prefix='PrimeGenrePreview')
-        self.personal = ThreadPoolExecutor(max_workers=2,thread_name_prefix='PrimePersonal')
+        budget=resource_budget();workers=budget.workers(2)
+        self.worker_limit=workers
+        self.neighbours=1 if budget.constrained else 2
+        self.pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix='PrimePages')
+        self.background = ThreadPoolExecutor(max_workers=workers, thread_name_prefix='PrimePreload')
+        self.preview = ThreadPoolExecutor(max_workers=workers, thread_name_prefix='PrimeGenrePreview')
+        self.personal = ThreadPoolExecutor(max_workers=workers,thread_name_prefix='PrimePersonal')
         self.ready = ready
         self.readers = {}
+        self.genre_readers={}
         for root in ROOTS:
-            self.readers[root]=(self.readers['__recent__/movies'] if root=='__recent__/tv' else (CatalogGateway(g),Lock()))
+            self.readers[root]=(self.readers['__recent__/movies'] if root=='__recent__/tv' else
+                self.readers['__prime_movies__'] if root=='__prime_tv__' else (CatalogGateway(g),Lock()))
         self.routes = {root: root for root in ROOTS}
         self.cache, self.futures = {}, {}
         self.progress_preview=None;self.progress_revision=0
@@ -47,6 +54,8 @@ class StorefrontLoader:
         self.folder = Path(g.DATA_PATH) / 'navigation-cache'
         self.report = DiagnosticLog(g.DATA_PATH, g.addon.getAddonInfo('version'),
                                     active=self.current, operation='navigation')
+        self.report(dict(budget.describe(),event='catalog_resource_budget',stage='preload',workers_per_lane=workers,
+            interactive_lanes_separate=True,result='observed'))
         for root in ROOTS:
             self._load_saved(root)
 
@@ -68,7 +77,13 @@ class StorefrontLoader:
         with self.lock:
             if path not in self.routes:
                 self.routes[path]=path
-                self.readers[path]=(CatalogGateway(self.g),Lock())
+                source=(path.split('/',2)[-1] if path.startswith('__genre__/') else path)
+                key=('genre' if path.startswith('__genre__/') else 'service',unquote_plus(source))
+                if key not in self.genre_readers:self.genre_readers[key]=(CatalogGateway(self.g),Lock())
+                self.readers[path]=self.genre_readers[key]
+            # Restoring a display snapshot belongs before peek/click, not
+            # inside the network worker that a click would have to wait for.
+            if path not in self.saved_checked:self._load_saved(path)
 
     def preload_startup(self):
         """Warm account catalogs; history previews live only in this session."""
@@ -78,15 +93,15 @@ class StorefrontLoader:
         for path in ('__prime_movies__','__prime_tv__','__service_directory__','__prime_watchlist__','__watching__'):
             self.request(path, background=True)
         self.report({'event':'startup_catalog_preload_started','stage':'preload',
-            'sections':['movies','tv','service_directory','watchlist','in_progress'],'background_workers':2,'foreground_workers':2,
-            'personal_workers':2,'saved_watchlist_cards':len((preview or {}).get('rows') or []),
+            'sections':['movies','tv','service_directory','watchlist','in_progress'],'background_workers':self.worker_limit,'foreground_workers':self.worker_limit,
+            'personal_workers':self.worker_limit,'preview_workers':self.worker_limit,'saved_watchlist_cards':len((preview or {}).get('rows') or []),
             'watchlist_revalidated':True,'progress_disk_cache_used':False,'result':'success'})
 
     def preload_focus(self,path,adjacent=()):
-        """Warm first pages for the focused genre and at most one neighbour."""
+        """Warm focused/next genres in the independent bounded preview lane."""
         if path.startswith('__genre__/'):self.register_genre(path)
         if not self.handles(path):return
-        paths=tuple(dict.fromkeys((path,)+tuple(adjacent[:1])))
+        paths=tuple(dict.fromkeys((path,)+tuple(adjacent[:self.neighbours])))
         for candidate in paths:
             if candidate.startswith('__genre__/'):self.register_genre(candidate)
         with self.lock:
@@ -119,7 +134,20 @@ class StorefrontLoader:
             if not entry:return None
             packet=deepcopy(entry[1]);packet['next']=None
             packet['_cache_preview']=True;packet['_cache_age_seconds']=max(0,round(time()-entry[0]))
+            packet['_catalog_snapshot_at']=entry[1].get('_catalog_snapshot_at',entry[0])
             return packet
+
+    def current_snapshot(self,path):
+        """A same-session public page can reuse its validated paging and rows."""
+        if not self.current():return None
+        path=self.canonical(path)
+        with self.lock:
+            entry=self.cache.get(path)
+            if (path in FRESH_ROOTS or not entry or path in self.revalidate
+                    or not 0<=time()-entry[0]<FRESH_SECONDS
+                    or entry[1].get('pagination_unavailable')
+                    or path=='__service_directory__' and not entry[1].get('directory_complete')):return None
+            return entry[1].get('_catalog_snapshot_at',entry[0])
 
     def invalidate_progress(self,reason):
         """Discard pre-play observations before accepting changed watch state."""
@@ -179,7 +207,7 @@ class StorefrontLoader:
                     'section':self.diagnostic_section(path),'result':'success'})
             entry = self.cache.get(path)
             if (not refresh and path not in FRESH_ROOTS and future is not None and future.done() and not future.cancelled()
-                    and future.exception() is None and entry and path not in self.revalidate and time() - entry[0] < FRESH_SECONDS
+                    and future.exception() is None and entry and path not in self.revalidate and 0<=time() - entry[0] < FRESH_SECONDS
                     and not entry[1].get('pagination_unavailable')
                     and (path!='__service_directory__' or entry[1].get('directory_complete'))):
                 if (path in ROOTS or path.startswith(('__genre__/','__service__/'))) and entry[1].get('next'):self.request(entry[1]['next'],background=True)
@@ -230,6 +258,13 @@ class StorefrontLoader:
                         or not str(row.get('url', '')).startswith(self.g.pluginid)):
                     raise ValueError('Invalid cached title route')
             bridge, _ = self.readers[root]
+            if root=='__prime_watchlist__':
+                from .provider_documents import collection_route
+                target=safe_url(packet.get('_confirmed_watchlist_entry'),STOREFRONT_HOSTS)
+                if target and collection_route(target)=='watchlist':
+                    bridge.personal_routes['watchlist']=(monotonic(),target)
+                    self.report({'event':'saved_watchlist_route_restored','stage':'saved_navigation',
+                        'fresh_provider_read_required':True,'result':'success'})
             if root=='__service_directory__':
                 from .service_catalog import service_address
                 if any(not service_address(row.get('address')) for row in packet.get('tiles') or []):raise ValueError('Invalid cached service catalog route')
@@ -241,6 +276,7 @@ class StorefrontLoader:
                         or not self._valid_continuation(state[2])):
                     raise ValueError('Invalid cached continuation')
                 staged[alias]=(state[0],state[1],state[2],tuple(state[3]))
+                if state[1]!=self._continuation_kind(root):staged.pop(alias)
             if packet.get('next') and packet['next'] not in staged:
                 raise ValueError('Cached next page has no validated continuation')
             bridge.continuations.update(staged)
@@ -250,6 +286,7 @@ class StorefrontLoader:
             # account epoch. Keep the warm display, but obtain a fresh first
             # page before using old regional continuation tokens.
             held=bool(packet.get('next'));packet['next']=None
+            packet['_catalog_snapshot_at']=saved['saved']
             self.cache[root] = (saved['saved'], packet)
             self.revalidate.add(root)
             self.report({'event': 'saved_catalog_loaded', 'section': self.diagnostic_section(root), 'cards': len(packet['rows']),
@@ -273,6 +310,13 @@ class StorefrontLoader:
             return valid_request(value)
         return bool(safe_url(value,STOREFRONT_HOSTS))
 
+    @staticmethod
+    def _continuation_kind(root):
+        if root.startswith('__genre__/'):return root.split('/',2)[1]
+        if root.startswith('__recent__/'):return 'recent_'+root.split('/',1)[1]
+        if root.startswith('__service__/'):return 'channels'
+        return STOREFRONT_PAGES.get(root)
+
     def _save(self, root, packet, bridge, saved):
         if packet.get('pagination_unavailable'):return
         if root=='__watching__' or root=='__service_directory__' and not packet.get('directory_complete'):return
@@ -285,7 +329,9 @@ class StorefrontLoader:
         if root=='__prime_watchlist__':snapshot['next']=None
         content = json.dumps({'schema': 7, 'epoch': self.epoch, 'root': root,
                               'saved': saved, 'packet': snapshot,
-                              'continuations':{} if root=='__prime_watchlist__' else bridge.continuations}, ensure_ascii=True)
+                              'continuations':{} if root=='__prime_watchlist__' else {
+                                  key:value for key,value in bridge.continuations.items()
+                                  if value[1]==self._continuation_kind(root)}}, ensure_ascii=True)
         target = self._filename(root)
 
         def write():
@@ -355,7 +401,7 @@ class StorefrontLoader:
                     finally:bridge.operation_observer=None
                 if packet is None or not self.current():
                     return None
-                source = 'network'
+                source = 'provider_memory' if packet.get('_provider_page_reused') else 'network'
                 saved = time()
                 with self.lock:
                     if root=='__prime_watchlist__':
@@ -369,6 +415,8 @@ class StorefrontLoader:
                             'attempt_id':attempt,'reason':'playback_changed_since_request','result':'cancelled'})
                         return None
                     self.revalidate.discard(path)
+                    packet['_catalog_snapshot_at']=(saved if path==root else
+                        (self.cache.get(root) or (saved,{}))[1].get('_catalog_snapshot_at',saved))
                     if root!='__watching__': self.cache[path] = (saved, deepcopy(packet))
                     elif path=='__watching__':
                         self.progress_preview=(saved,deepcopy(packet))
@@ -392,7 +440,7 @@ class StorefrontLoader:
                          'cards': len(packet.get('rows') or []), 'has_next': bool(packet.get('next')),
                          'fresh_provider_request':source=='network','fresh_required':fresh,
                          'service_tiles':len(packet.get('tiles') or []),
-                         'saved_or_memory_cache_used':not fresh and source == 'cache',
+                         'saved_or_memory_cache_used':not fresh and source in ('cache','provider_memory'),
                          'pagination_unavailable':bool(packet.get('pagination_unavailable')),
                          'load_elapsed_ms': round((monotonic() - started) * 1000), 'result': 'partial' if packet.get('pagination_unavailable') else 'success'})
             # Warm exactly the first two actual pages. Page three is requested
@@ -426,6 +474,7 @@ class StorefrontLoader:
             self.futures.clear()
             self.routes.clear()
             self.readers.clear()
+            self.genre_readers.clear()
             self.background_paths.clear()
             self.focus_paths=()
             self.saved_checked.clear()

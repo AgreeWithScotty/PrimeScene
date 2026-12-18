@@ -57,11 +57,15 @@ class GenreSection(HTMLParser):
         if tag in ('h2','h3'):self.collect=False;self.last=self.heading
 
 def section_link(data,address,section,observer=None):
+    return section_links(data,address,observer).get(section)
+
+
+def section_links(data,address,observer=None):
     # Metadata describes movie/TV scope independently of the rendered language.
     from .provider_documents import objects
     from .public_catalog import _json_content
     from .catalog_access import prime_included
-    targets=set();typed=[]
+    targets={s:set() for s in ('movies','tv')};candidates=[];result={};sources={}
     for node,_ in objects(documents(data,'text/html',address)):
         if not isinstance(node.get('seeMore'),dict):continue
         link=node['seeMore'].get('link')
@@ -70,26 +74,37 @@ def section_link(data,address,section,observer=None):
         kind=metadata.get('contentType') if isinstance(metadata,dict) else None
         target=safe_url(link.get('url'),STOREFRONT_HOSTS,address)
         if not target:continue
-        if kind in (('movie','movies') if section=='movies' else ('tv','tvshow','season','series')):targets.add(target)
+        if kind in ('movie','movies'):targets['movies'].add(target)
+        elif kind in ('tv','tvshow','season','series'):targets['tv'].add(target)
+        candidates.append((node,target))
+    for section in targets:
+        if len(targets[section])==1:
+            result[section]=next(iter(targets[section]));sources[section]='provider_content_type'
+    parser=None
+    if len(result)<2:
+        parser=GenreSection(address);parser.feed(data);parser.close()
+        for section in targets:
+            if section not in result and parser.links.get(section):
+                result[section]=parser.links[section];sources[section]='native_heading'
+    typed={s:[] for s in targets if s not in result}
+    for node,target in candidates if typed else ():
         # Prime's translated genre shelves keep typed title records even when
         # seeMore.metadata is empty. Preserve provider order: the main typed
         # shelf precedes secondary popularity shelves in the native page.
         found,_,_=_json_content(node,address,page_continuation=False)
-        expected={'movie'} if section=='movies' else {'tvshow','season','episode'}
-        if found and all(card.mediatype in expected and prime_included(card.access_evidence) for card in found.values()):
-            typed.append(target)
-    if len(targets)==1:
-        if observer:observer({'event':'genre_section_inventory','stage':'genre_scope','section':section,
-            'scope_source':'provider_content_type','section_link_found':True,'result':'success'})
-        return next(iter(targets))
-    parser=GenreSection(address);parser.feed(data);parser.close()
-    target=parser.links.get(section)
-    if not target and typed:target=typed[0]
-    if observer:observer({'event':'genre_section_inventory','stage':'genre_scope','section':section,
-        'see_more_markers':parser.see_more_count,'recognized_sections':sorted(parser.links),
-        'scope_source':'native_heading' if section in parser.links else 'provider_ordered_prime_typed_shelf' if target else 'unrecognized',
-        'typed_prime_shelves':len(typed),'section_link_found':bool(target),'result':'success' if target else 'unavailable'})
-    return target
+        for section in typed:
+            expected={'movie'} if section=='movies' else {'tvshow','season','episode'}
+            if found and all(card.mediatype in expected and prime_included(card.access_evidence) for card in found.values()):
+                typed[section].append(target)
+    for section,links in typed.items():
+        if links:result[section]=links[0];sources[section]='provider_ordered_prime_typed_shelf'
+    if observer:
+        for section in targets:observer({'event':'genre_section_inventory','stage':'genre_scope','section':section,
+            'see_more_markers':parser.see_more_count if parser else 0,
+            'recognized_sections':sorted(parser.links) if parser else [],
+            'scope_source':sources.get(section,'unrecognized'),'typed_prime_shelves':len(typed.get(section,[])),
+            'section_link_found':section in result,'result':'success' if section in result else 'unavailable'})
+    return result
 
 def genre_name(text):
     text=re.sub(r'\b(movies?|tv|shows?|series|television)\b','',_text(text),flags=re.I)

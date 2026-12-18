@@ -1,0 +1,951 @@
+{
+  "version": "0.2.87",
+  "sha256": "c1c9567eac845cbc9e9e7ca7405c831b911bfe9074cf8a57e7db87a19f507ad4",
+  "bytes": 7430710,
+  "files": 199,
+  "changed_files": [
+    "plugin.video.primeinterface/README.md",
+    "plugin.video.primeinterface/addon.xml",
+    "plugin.video.primeinterface/changelog.txt",
+    "plugin.video.primeinterface/resources/lib/aurora.py",
+    "plugin.video.primeinterface/resources/lib/catalog_gateway.py",
+    "plugin.video.primeinterface/resources/lib/collection_paging.py",
+    "plugin.video.primeinterface/resources/lib/genre_catalog.py",
+    "plugin.video.primeinterface/resources/lib/navigation.py",
+    "plugin.video.primeinterface/resources/lib/public_catalog.py"
+  ],
+  "added_files": [],
+  "removed_files": [],
+  "kodi_ui_outcome_observed": false,
+  "mocked_provider_or_kodi_tests": false,
+  "actual_before_provider_profile": {
+    "attempt": "0bfc829df33548f6",
+    "label": "before",
+    "sections": [
+      {
+        "section": "__prime_movies__",
+        "cards": 44,
+        "has_next": true,
+        "first_cards_instrumented_ms": 1750,
+        "total_instrumented_ms": 1750,
+        "catalog_http_responses": 1,
+        "body_bytes": 1703767,
+        "wire_bytes": 190105,
+        "http_timings_ms": [
+          236
+        ],
+        "parser_functions": [
+          {
+            "file": "public_catalog.py",
+            "function": "<genexpr>",
+            "calls": 304041,
+            "own_ms": 52,
+            "cumulative_ms": 81
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_json_content",
+            "calls": 2,
+            "own_ms": 21,
+            "cumulative_ms": 370
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_direct_next_links",
+            "calls": 5976,
+            "own_ms": 16,
+            "cumulative_ms": 42
+          },
+          {
+            "file": "display_text.py",
+            "function": "clean",
+            "calls": 422,
+            "own_ms": 15,
+            "cumulative_ms": 30
+          },
+          {
+            "file": "regional_hosts.py",
+            "function": "<genexpr>",
+            "calls": 88413,
+            "own_ms": 15,
+            "cumulative_ms": 24
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_json_card",
+            "calls": 5976,
+            "own_ms": 14,
+            "cumulative_ms": 248
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_link",
+            "calls": 65238,
+            "own_ms": 14,
+            "cumulative_ms": 83
+          },
+          {
+            "file": "provider_documents.py",
+            "function": "objects",
+            "calls": 5978,
+            "own_ms": 13,
+            "cumulative_ms": 21
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "safe_url",
+            "calls": 65892,
+            "own_ms": 10,
+            "cumulative_ms": 145
+          },
+          {
+            "file": "provider_documents.py",
+            "function": "page_contexts",
+            "calls": 2,
+            "own_ms": 7,
+            "cumulative_ms": 34
+          },
+          {
+            "file": "watch_home.py",
+            "function": "progress_info",
+            "calls": 420,
+            "own_ms": 6,
+            "cumulative_ms": 18
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_continuation_link",
+            "calls": 23917,
+            "own_ms": 5,
+            "cumulative_ms": 17
+          }
+        ],
+        "result": "success"
+      },
+      {
+        "section": "__prime_tv__",
+        "cards": 73,
+        "has_next": true,
+        "first_cards_instrumented_ms": 1640,
+        "total_instrumented_ms": 1656,
+        "catalog_http_responses": 1,
+        "body_bytes": 1704737,
+        "wire_bytes": 190550,
+        "http_timings_ms": [
+          210
+        ],
+        "parser_functions": [
+          {
+            "file": "public_catalog.py",
+            "function": "<genexpr>",
+            "calls": 307180,
+            "own_ms": 55,
+            "cumulative_ms": 86
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_json_content",
+            "calls": 2,
+            "own_ms": 23,
+            "cumulative_ms": 389
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_direct_next_links",
+            "calls": 5976,
+            "own_ms": 19,
+            "cumulative_ms": 47
+          },
+          {
+            "file": "display_text.py",
+            "function": "clean",
+            "calls": 422,
+            "own_ms": 16,
+            "cumulative_ms": 32
+          },
+          {
+            "file": "regional_hosts.py",
+            "function": "<genexpr>",
+            "calls": 88413,
+            "own_ms": 16,
+            "cumulative_ms": 25
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_json_card",
+            "calls": 5976,
+            "own_ms": 15,
+            "cumulative_ms": 257
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_link",
+            "calls": 65238,
+            "own_ms": 15,
+            "cumulative_ms": 87
+          },
+          {
+            "file": "provider_documents.py",
+            "function": "objects",
+            "calls": 5978,
+            "own_ms": 13,
+            "cumulative_ms": 21
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "safe_url",
+            "calls": 65921,
+            "own_ms": 11,
+            "cumulative_ms": 154
+          },
+          {
+            "file": "provider_documents.py",
+            "function": "page_contexts",
+            "calls": 2,
+            "own_ms": 7,
+            "cumulative_ms": 34
+          },
+          {
+            "file": "watch_home.py",
+            "function": "progress_info",
+            "calls": 420,
+            "own_ms": 6,
+            "cumulative_ms": 18
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_continuation_link",
+            "calls": 23917,
+            "own_ms": 6,
+            "cumulative_ms": 19
+          }
+        ],
+        "result": "success"
+      },
+      {
+        "section": "__prime_watchlist__",
+        "cards": 20,
+        "has_next": true,
+        "first_cards_instrumented_ms": 1750,
+        "total_instrumented_ms": 1750,
+        "catalog_http_responses": 2,
+        "body_bytes": 1014561,
+        "wire_bytes": 189941,
+        "http_timings_ms": [
+          228,
+          260
+        ],
+        "parser_functions": [
+          {
+            "file": "purchases_catalog.py",
+            "function": "read_library",
+            "calls": 2,
+            "own_ms": 21,
+            "cumulative_ms": 222
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "<genexpr>",
+            "calls": 73280,
+            "own_ms": 13,
+            "cumulative_ms": 20
+          },
+          {
+            "file": "display_text.py",
+            "function": "clean",
+            "calls": 724,
+            "own_ms": 12,
+            "cumulative_ms": 24
+          },
+          {
+            "file": "provider_documents.py",
+            "function": "objects",
+            "calls": 3231,
+            "own_ms": 6,
+            "cumulative_ms": 11
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "safe_url",
+            "calls": 18488,
+            "own_ms": 4,
+            "cumulative_ms": 44
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_link",
+            "calls": 18376,
+            "own_ms": 4,
+            "cumulative_ms": 40
+          },
+          {
+            "file": "provider_documents.py",
+            "function": "handle_starttag",
+            "calls": 2525,
+            "own_ms": 3,
+            "cumulative_ms": 8
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_text",
+            "calls": 10518,
+            "own_ms": 3,
+            "cumulative_ms": 29
+          },
+          {
+            "file": "purchases_catalog.py",
+            "function": "<genexpr>",
+            "calls": 2774,
+            "own_ms": 3,
+            "cumulative_ms": 23
+          },
+          {
+            "file": "purchases_catalog.py",
+            "function": "<genexpr>",
+            "calls": 2696,
+            "own_ms": 3,
+            "cumulative_ms": 34
+          },
+          {
+            "file": "http_transport.py",
+            "function": "server_errors",
+            "calls": 4,
+            "own_ms": 3,
+            "cumulative_ms": 4
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_json_content",
+            "calls": 1,
+            "own_ms": 2,
+            "cumulative_ms": 39
+          }
+        ],
+        "result": "success"
+      },
+      {
+        "section": "genre_movies",
+        "cards": 20,
+        "has_next": true,
+        "first_cards_instrumented_ms": 1985,
+        "total_instrumented_ms": 1985,
+        "catalog_http_responses": 2,
+        "body_bytes": 2279215,
+        "wire_bytes": 294589,
+        "http_timings_ms": [
+          203,
+          161
+        ],
+        "parser_functions": [
+          {
+            "file": "public_catalog.py",
+            "function": "<genexpr>",
+            "calls": 268387,
+            "own_ms": 45,
+            "cumulative_ms": 71
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_json_content",
+            "calls": 10,
+            "own_ms": 23,
+            "cumulative_ms": 378
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_direct_next_links",
+            "calls": 6685,
+            "own_ms": 18,
+            "cumulative_ms": 47
+          },
+          {
+            "file": "display_text.py",
+            "function": "clean",
+            "calls": 512,
+            "own_ms": 17,
+            "cumulative_ms": 38
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_json_card",
+            "calls": 6685,
+            "own_ms": 17,
+            "cumulative_ms": 252
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_link",
+            "calls": 73097,
+            "own_ms": 16,
+            "cumulative_ms": 89
+          },
+          {
+            "file": "provider_documents.py",
+            "function": "objects",
+            "calls": 7121,
+            "own_ms": 15,
+            "cumulative_ms": 25
+          },
+          {
+            "file": "regional_hosts.py",
+            "function": "<genexpr>",
+            "calls": 73123,
+            "own_ms": 12,
+            "cumulative_ms": 19
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "safe_url",
+            "calls": 73658,
+            "own_ms": 11,
+            "cumulative_ms": 133
+          },
+          {
+            "file": "watch_home.py",
+            "function": "progress_info",
+            "calls": 416,
+            "own_ms": 6,
+            "cumulative_ms": 17
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_continuation_link",
+            "calls": 26749,
+            "own_ms": 6,
+            "cumulative_ms": 19
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "<genexpr>",
+            "calls": 6693,
+            "own_ms": 5,
+            "cumulative_ms": 9
+          }
+        ],
+        "result": "success"
+      }
+    ],
+    "canonical_account_changed": false,
+    "copied_sessions_removed": true,
+    "movie_TV_same_entry_route": true,
+    "provider_mocked": false,
+    "media_played": false,
+    "native_Kodi_timing_measured": false,
+    "timing_scope": "cProfile-instrumented provider/parse/packet reads; not UI timing or a cold browser comparison"
+  },
+  "actual_after_provider_profile": {
+    "attempt": "793bae61f603133a",
+    "label": "after",
+    "sections": [
+      {
+        "section": "__prime_movies__",
+        "cards": 43,
+        "has_next": true,
+        "first_cards_instrumented_ms": 1562,
+        "total_instrumented_ms": 1562,
+        "catalog_http_responses": 1,
+        "body_bytes": 1703265,
+        "wire_bytes": 190064,
+        "http_timings_ms": [
+          231
+        ],
+        "parser_functions": [
+          {
+            "file": "public_catalog.py",
+            "function": "<genexpr>",
+            "calls": 207042,
+            "own_ms": 36,
+            "cumulative_ms": 57
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_json_content",
+            "calls": 2,
+            "own_ms": 20,
+            "cumulative_ms": 245
+          },
+          {
+            "file": "display_text.py",
+            "function": "clean",
+            "calls": 422,
+            "own_ms": 15,
+            "cumulative_ms": 30
+          },
+          {
+            "file": "regional_hosts.py",
+            "function": "<genexpr>",
+            "calls": 88413,
+            "own_ms": 15,
+            "cumulative_ms": 23
+          },
+          {
+            "file": "provider_documents.py",
+            "function": "objects",
+            "calls": 5972,
+            "own_ms": 13,
+            "cumulative_ms": 21
+          },
+          {
+            "file": "provider_documents.py",
+            "function": "page_contexts",
+            "calls": 2,
+            "own_ms": 7,
+            "cumulative_ms": 34
+          },
+          {
+            "file": "watch_home.py",
+            "function": "progress_info",
+            "calls": 420,
+            "own_ms": 6,
+            "cumulative_ms": 18
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_json_card",
+            "calls": 5970,
+            "own_ms": 5,
+            "cumulative_ms": 162
+          },
+          {
+            "file": "watch_home.py",
+            "function": "_number",
+            "calls": 8400,
+            "own_ms": 5,
+            "cumulative_ms": 5
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "<genexpr>",
+            "calls": 5977,
+            "own_ms": 4,
+            "cumulative_ms": 8
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_direct_next_links",
+            "calls": 5970,
+            "own_ms": 3,
+            "cumulative_ms": 4
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "<genexpr>",
+            "calls": 12396,
+            "own_ms": 3,
+            "cumulative_ms": 4
+          }
+        ],
+        "result": "success"
+      },
+      {
+        "section": "__prime_tv__",
+        "cards": 74,
+        "has_next": true,
+        "first_cards_instrumented_ms": 16,
+        "total_instrumented_ms": 16,
+        "catalog_http_responses": 0,
+        "body_bytes": 0,
+        "wire_bytes": 0,
+        "http_timings_ms": [],
+        "parser_functions": [
+          {
+            "file": "public_catalog.py",
+            "function": "<genexpr>",
+            "calls": 8242,
+            "own_ms": 2,
+            "cumulative_ms": 2
+          },
+          {
+            "file": "catalog_gateway.py",
+            "function": "public_packet",
+            "calls": 1,
+            "own_ms": 0,
+            "cumulative_ms": 8
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "safe_url",
+            "calls": 74,
+            "own_ms": 0,
+            "cumulative_ms": 5
+          },
+          {
+            "file": "catalog_gateway.py",
+            "function": "_active",
+            "calls": 4,
+            "own_ms": 0,
+            "cumulative_ms": 2
+          },
+          {
+            "file": "account_state.py",
+            "function": "read_state",
+            "calls": 4,
+            "own_ms": 0,
+            "cumulative_ms": 2
+          },
+          {
+            "file": "prime_diagnostics.py",
+            "function": "redact",
+            "calls": 36,
+            "own_ms": 0,
+            "cumulative_ms": 0
+          },
+          {
+            "file": "catalog_gateway.py",
+            "function": "_card_info",
+            "calls": 74,
+            "own_ms": 0,
+            "cumulative_ms": 0
+          },
+          {
+            "file": "prime_diagnostics.py",
+            "function": "__call__",
+            "calls": 2,
+            "own_ms": 0,
+            "cumulative_ms": 1
+          },
+          {
+            "file": "catalog_gateway.py",
+            "function": "browse_progressive",
+            "calls": 1,
+            "own_ms": 0,
+            "cumulative_ms": 9
+          },
+          {
+            "file": "catalog_access.py",
+            "function": "prime_included",
+            "calls": 195,
+            "own_ms": 0,
+            "cumulative_ms": 0
+          },
+          {
+            "file": "catalog_gateway.py",
+            "function": "_observe",
+            "calls": 1,
+            "own_ms": 0,
+            "cumulative_ms": 0
+          },
+          {
+            "file": "collection_paging.py",
+            "function": "identity",
+            "calls": 2,
+            "own_ms": 0,
+            "cumulative_ms": 0
+          }
+        ],
+        "result": "success"
+      },
+      {
+        "section": "__prime_watchlist__",
+        "cards": 20,
+        "has_next": true,
+        "first_cards_instrumented_ms": 1578,
+        "total_instrumented_ms": 1594,
+        "catalog_http_responses": 2,
+        "body_bytes": 1014627,
+        "wire_bytes": 189899,
+        "http_timings_ms": [
+          171,
+          153
+        ],
+        "parser_functions": [
+          {
+            "file": "purchases_catalog.py",
+            "function": "read_library",
+            "calls": 2,
+            "own_ms": 20,
+            "cumulative_ms": 208
+          },
+          {
+            "file": "display_text.py",
+            "function": "clean",
+            "calls": 724,
+            "own_ms": 12,
+            "cumulative_ms": 24
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "<genexpr>",
+            "calls": 65745,
+            "own_ms": 12,
+            "cumulative_ms": 19
+          },
+          {
+            "file": "provider_documents.py",
+            "function": "objects",
+            "calls": 3231,
+            "own_ms": 7,
+            "cumulative_ms": 11
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "safe_url",
+            "calls": 10628,
+            "own_ms": 3,
+            "cumulative_ms": 40
+          },
+          {
+            "file": "http_transport.py",
+            "function": "server_errors",
+            "calls": 4,
+            "own_ms": 3,
+            "cumulative_ms": 4
+          },
+          {
+            "file": "provider_documents.py",
+            "function": "handle_starttag",
+            "calls": 2525,
+            "own_ms": 3,
+            "cumulative_ms": 8
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_link",
+            "calls": 10516,
+            "own_ms": 3,
+            "cumulative_ms": 33
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_text",
+            "calls": 10122,
+            "own_ms": 3,
+            "cumulative_ms": 28
+          },
+          {
+            "file": "purchases_catalog.py",
+            "function": "<genexpr>",
+            "calls": 2774,
+            "own_ms": 3,
+            "cumulative_ms": 22
+          },
+          {
+            "file": "purchases_catalog.py",
+            "function": "<genexpr>",
+            "calls": 2696,
+            "own_ms": 3,
+            "cumulative_ms": 35
+          },
+          {
+            "file": "prime_diagnostics.py",
+            "function": "redact",
+            "calls": 968,
+            "own_ms": 2,
+            "cumulative_ms": 5
+          }
+        ],
+        "result": "success"
+      },
+      {
+        "section": "genre_movies",
+        "cards": 20,
+        "has_next": true,
+        "first_cards_instrumented_ms": 1625,
+        "total_instrumented_ms": 1625,
+        "catalog_http_responses": 2,
+        "body_bytes": 2279244,
+        "wire_bytes": 294330,
+        "http_timings_ms": [
+          198,
+          215
+        ],
+        "parser_functions": [
+          {
+            "file": "provider_documents.py",
+            "function": "objects",
+            "calls": 7121,
+            "own_ms": 15,
+            "cumulative_ms": 25
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "<genexpr>",
+            "calls": 62317,
+            "own_ms": 11,
+            "cumulative_ms": 17
+          },
+          {
+            "file": "provider_documents.py",
+            "function": "handle_starttag",
+            "calls": 2045,
+            "own_ms": 3,
+            "cumulative_ms": 6
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_json_content",
+            "calls": 3,
+            "own_ms": 3,
+            "cumulative_ms": 41
+          },
+          {
+            "file": "prime_diagnostics.py",
+            "function": "redact",
+            "calls": 662,
+            "own_ms": 2,
+            "cumulative_ms": 4
+          },
+          {
+            "file": "display_text.py",
+            "function": "clean",
+            "calls": 82,
+            "own_ms": 2,
+            "cumulative_ms": 5
+          },
+          {
+            "file": "genre_catalog.py",
+            "function": "section_links",
+            "calls": 1,
+            "own_ms": 2,
+            "cumulative_ms": 124
+          },
+          {
+            "file": "regional_hosts.py",
+            "function": "<genexpr>",
+            "calls": 11116,
+            "own_ms": 2,
+            "cumulative_ms": 3
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "fetch_page",
+            "calls": 2,
+            "own_ms": 1,
+            "cumulative_ms": 1604
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "safe_url",
+            "calls": 699,
+            "own_ms": 1,
+            "cumulative_ms": 32
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_json_card",
+            "calls": 1010,
+            "own_ms": 1,
+            "cumulative_ms": 28
+          },
+          {
+            "file": "public_catalog.py",
+            "function": "_direct_next_links",
+            "calls": 1010,
+            "own_ms": 1,
+            "cumulative_ms": 1
+          }
+        ],
+        "result": "success"
+      }
+    ],
+    "canonical_account_changed": false,
+    "copied_sessions_removed": true,
+    "movie_TV_same_entry_route": true,
+    "provider_mocked": false,
+    "media_played": false,
+    "native_Kodi_timing_measured": false,
+    "timing_scope": "cProfile-instrumented provider/parse/packet reads; not UI timing or a cold browser comparison"
+  },
+  "actual_loader_and_same_response_parity": {
+    "attempt": "489d67aa2289d5eb",
+    "checks": {
+      "movies_tv_share_reader": true,
+      "movie_cards": 43,
+      "tv_cards": 74,
+      "tv_uses_same_provider_response": true,
+      "root_pair_with_lookahead_and_parity_checks_ms": 2828,
+      "fresh_revisit_ms": 0,
+      "fresh_revisit_extra_http": 0,
+      "shared_reader_saved_paging_scoped_per_media": true,
+      "genre_cards": 20,
+      "watchlist_direct_first_http": 1,
+      "watchlist_cards": 20,
+      "watchlist_revisit_new_provider_responses": 2,
+      "restart_genre_snapshot_ms": 16,
+      "restart_genre_cards_ready_before_any_network": true,
+      "restart_regional_paging_held_for_revalidation": true,
+      "restart_watchlist_entry_restored": true,
+      "account_change_hides_all_snapshots": true
+    },
+    "same_response_parser_comparisons": [
+      {
+        "cards": 121,
+        "documents": 2,
+        "old_parser_ms": 140,
+        "new_parser_ms": 94,
+        "cards_and_next_identical": true
+      },
+      {
+        "cards": 20,
+        "documents": 2,
+        "old_parser_ms": 15,
+        "new_parser_ms": 16,
+        "cards_and_next_identical": true
+      },
+      {
+        "cards": 20,
+        "documents": 2,
+        "old_parser_ms": 31,
+        "new_parser_ms": 16,
+        "cards_and_next_identical": true
+      },
+      {
+        "cards": 20,
+        "documents": 3,
+        "old_parser_ms": 32,
+        "new_parser_ms": 15,
+        "cards_and_next_identical": true
+      },
+      {
+        "cards": 40,
+        "documents": 1,
+        "old_parser_ms": 31,
+        "new_parser_ms": 16,
+        "cards_and_next_identical": true
+      },
+      {
+        "cards": 40,
+        "documents": 1,
+        "old_parser_ms": 31,
+        "new_parser_ms": 16,
+        "cards_and_next_identical": true
+      },
+      {
+        "cards": 40,
+        "documents": 1,
+        "old_parser_ms": 16,
+        "new_parser_ms": 16,
+        "cards_and_next_identical": true
+      }
+    ],
+    "same_response_genre_comparisons": [
+      {
+        "actual_movies_and_tv_links_identical": true
+      }
+    ],
+    "real_provider_reads": true,
+    "mocked_provider": false,
+    "physical_Kodi_UI_measured": false,
+    "media_played": false,
+    "canonical_account_unchanged": true,
+    "copied_sessions_and_private_snapshots_removed": true,
+    "raw_responses_saved": false
+  },
+  "scope_and_compatibility": {
+    "changed_code_files": [
+      "resources/lib/aurora.py",
+      "resources/lib/catalog_gateway.py",
+      "resources/lib/collection_paging.py",
+      "resources/lib/genre_catalog.py",
+      "resources/lib/navigation.py",
+      "resources/lib/public_catalog.py"
+    ],
+    "file_count": 199,
+    "python_38_modules": 81,
+    "native_files_unchanged": 13,
+    "genre_image_originals_download_and_refresh_unchanged": true,
+    "copied_sessions_remaining": [],
+    "provider_mocked": false,
+    "physical_Kodi_UI_measured": false
+  }
+}

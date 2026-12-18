@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "role": "provider_title_backdrop",
+  "verified": "2026-12-18",
+  "selection": "Real Amazon genre/title records; Recent uses the declared Prime Recently Added shelves. Decorative artwork only.",
+  "images": {
+    "https://www.primevideo.com/genre/action": {
+      "movies": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/fe73573300a5572d066328ac08de7269e959f2f4bda929c90389a4cfc0cb66e5.jpg",
+      "tv": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/52b874047fde4bd7af70569485bb30f3cefeb8ca53374182b639fcd38603fdf4.jpg"
+    },
+    "https://www.primevideo.com/genre/comedy": {
+      "movies": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/c9570e05a85dcde04ed13fd9857f009da4acbb77121bdc979ed00ade85438bec.jpg",
+      "tv": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/af6de4195f612d93738fff26d88c8f423b8bce48f8f803fb2ed3f58c1cceb250.jpg"
+    },
+    "https://www.primevideo.com/genre/documentary": {
+      "movies": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/eaf487bb191c0aa4a31853c227333353532b8c31faacaae494292cacfd2ecd20.jpg",
+      "tv": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/e0e38412c47607743239e970248fc5c14f45aa76a40fb1e24e0f95cf289dcf6d.png"
+    },
+    "https://www.primevideo.com/genre/anime": {
+      "movies": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/3e5d219b7dd73e13f1e8f64bd3781bb916c5c1adae13fc0395ba428bbf5c95ee.png",
+      "tv": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/9c2e91d80237e1ee38cc1e370500f925c81aa768a6a1f2acaf13067597ec0818.jpg"
+    },
+    "https://www.primevideo.com/genre/drama": {
+      "movies": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/6f9297a0e0325abbab2384f140597954e79acdcd1dcc3965ed51491457f0235e.jpg",
+      "tv": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/09cef5688192bfc4310e3631418df3adf74ac1917b252651d637e82532e32fd3.jpg"
+    },
+    "https://www.primevideo.com/genre/fantasy": {
+      "movies": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/4cf72f249c3520bf05438824a039bfceaab19d21b533d20c2165829384561f1d.jpg",
+      "tv": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/12d57dceee5790041ef0a9e5c2a0f34e646f7f944acb02c74754ac4b0ce1e737.jpg"
+    },
+    "https://www.primevideo.com/genre/horror": {
+      "movies": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/ec55dc9df59645f942cfa2727080445df5f0e319b9d605a152245a20fcfde000.jpg",
+      "tv": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/5f3d4a4fb1167443063c873eb35de7eb795b2ea729a6ced905fbf1a2115c05df.jpg"
+    },
+    "https://www.primevideo.com/genre/historical": {
+      "movies": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/c3486d2b472a7ee3519b229b7acf04cbd91a4d8f21bcae47720ff522662481df.jpg",
+      "tv": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/42e32d0659a2b66b91897abfa901121106c203c5fcd6d86003af61d00d59ed44.jpg"
+    },
+    "https://www.primevideo.com/kids": {
+      "movies": "https://m.media-amazon.com/images/S/sonata-images-prod/US_SVOD_TheSheepDetectives/89b2dc80-1cba-4cf1-8c99-87b475e59c85.jpeg",
+      "tv": "https://m.media-amazon.com/images/S/sonata-images-prod/US_SVOD_Octonauts_Kids/68d15394-baa6-4dbc-9be6-a616273a3720.jpeg"
+    },
+    "__prime_movies__": {
+      "movies": "https://m.media-amazon.com/images/S/sonata-images-prod/US_3PSVOD_ThePoutPoutFishMovie/72b4a54c-9ce7-415b-837e-36f1a70374e5.jpeg"
+    },
+    "__prime_tv__": {
+      "tv": "https://m.media-amazon.com/images/S/sonata-images-prod/US_SVOD_Bat_Family_S1_Manor/80871832-eea8-4cd4-9c8f-5c7dfcced3d4.jpeg"
+    },
+    "__purchases__/movies": {
+      "movies": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/e4e4d7251efcb9c779f24f0649e4a9166d59a1e83b9adf11075f404631737b58.jpg"
+    },
+    "__purchases__/tv": {
+      "tv": "https://m.media-amazon.com/images/S/sonata-images-prod/us_vlad_niki_s1/15cd2477-08e4-4ea8-b947-6981bfca7873.png"
+    },
+    "https://www.primevideo.com/genre/suspense": {
+      "movies": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/fa555fd3967d8013d14263fde71bcdf2e0dd5e045e9a345d981f08e4c128e954.jpg",
+      "tv": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/e0cc696d7ae0f69c9d2783ad0b1f8c4b97c362d6a8a7b8bc2954a5bd8f721a8b.jpg"
+    },
+    "https://www.primevideo.com/genre/romance": {
+      "movies": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/24113848cb42d3e42f66e8457f95c14a19eb5d77044365341f40993acfe82aca.jpg",
+      "tv": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/8eb3a69c69a6c8e58cd20af59576aded6f7ce8d52432b1749eef428d1f547371.jpg"
+    },
+    "https://www.primevideo.com/genre/science-fiction": {
+      "movies": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/b2edbe2553d0de21d232fa0fc6eed612ff9d511d6c53789da19d089447b67b7b.jpg",
+      "tv": "https://images-na.ssl-images-amazon.com/images/S/pv-target-images/16c0d8888030052efaf91648ffe43256baaca34fa495834e8f70dcfaa2e8bb94.jpg"
+    },
+    "__recent__/movies": {
+      "movies": "https://m.media-amazon.com/images/S/pv-target-images/341cfb871822ffa46e3fd7ec94c9623d97c322d7b6395ff12f312772222ff56e.jpg"
+    },
+    "__recent__/tv": {
+      "tv": "https://m.media-amazon.com/images/S/pv-target-images/936cbfe5db78b252c8b032ffc169ae0d75c9058acd2a86b87136a3795fb043fe.jpg"
+    }
+  },
+  "titles": {
+    "https://www.primevideo.com/genre/action": {
+      "movies": "https://www.primevideo.com/detail/0PN0QUSC4GJ66QGSQWBE70ERPU",
+      "tv": "https://www.primevideo.com/detail/0HAQAA7JM43QWX0H6GUD3IOF70"
+    },
+    "https://www.primevideo.com/genre/comedy": {
+      "movies": "https://www.primevideo.com/detail/0FN87WS3K5HE631QWEHLFTBS0J",
+      "tv": "https://www.primevideo.com/detail/0GZCWV7IOJ8M9624JD5A4HA66B"
+    },
+    "https://www.primevideo.com/genre/documentary": {
+      "movies": "https://www.primevideo.com/detail/0SCXC9U15DAOKO91164LCGJW7H",
+      "tv": "https://www.primevideo.com/detail/0R5LINEW7C9D1DMVA02AWTFROZ"
+    },
+    "https://www.primevideo.com/genre/anime": {
+      "movies": "https://www.primevideo.com/detail/0PWXUE7XV8AV1V2D6B0PZFDZVR",
+      "tv": "https://www.primevideo.com/detail/0FHCA8284A4JP1BGB6EZM1UHXM"
+    },
+    "https://www.primevideo.com/genre/drama": {
+      "movies": "https://www.primevideo.com/detail/0TDY5ZV7OX9E4MJYBTL5ODPZVI",
+      "tv": "https://www.primevideo.com/detail/0L4S6GN5QKGODF5COGHK3Q4D8N"
+    },
+    "https://www.primevideo.com/genre/fantasy": {
+      "movies": "https://www.primevideo.com/detail/0RNA7FGRLKHSV1BNM01TY8Q33T",
+      "tv": "https://www.primevideo.com/detail/0NGJWN4I3V9O8AY50RRY31MQV4"
+    },
+    "https://www.primevideo.com/genre/horror": {
+      "movies": "https://www.primevideo.com/detail/0KSK8OTHOJ7HO5IQNQNOQ0HF7L",
+      "tv": "https://www.primevideo.com/detail/0QHLPZ8O1W9VTEDNG03QCGAPI2"
+    },
+    "https://www.primevideo.com/genre/historical": {
+      "movies": "https://www.primevideo.com/detail/0N4PTZJUKL0JJLR5Z72UNJOR2M",
+      "tv": "https://www.primevideo.com/detail/0TN3AK5GC9XOPY213DOYF2H8OP"
+    },
+    "https://www.primevideo.com/kids": {
+      "movies": "https://www.primevideo.com/detail/B0GZ3FG6Q5",
+      "tv": "https://www.primevideo.com/detail/B0H44LQYBL"
+    },
+    "__prime_movies__": {
+      "movies": "https://www.primevideo.com/detail/B0GQCHD1NR"
+    },
+    "__prime_tv__": {
+      "tv": "https://www.primevideo.com/detail/B0FQWJ5XXW"
+    },
+    "__purchases__/movies": {
+      "movies": "https://www.primevideo.com/detail/0O5MGV0TL85AMB7YGEPJ81O6VT"
+    },
+    "__purchases__/tv": {
+      "tv": "https://www.primevideo.com/detail/B0FCQMXHYJ"
+    },
+    "https://www.primevideo.com/genre/suspense": {
+      "movies": "https://www.primevideo.com/detail/0TTX50M9TZP1PZD4N4OX99GR2X",
+      "tv": "https://www.primevideo.com/detail/0K16R3PLUFGC2JUE457C26O4OD"
+    },
+    "https://www.primevideo.com/genre/romance": {
+      "movies": "https://www.primevideo.com/detail/0TWROLY7CIQMYP2WBPM7XKZI6E",
+      "tv": "https://www.primevideo.com/detail/0K0HG6D7M5NDA4A232WIOJGTTJ"
+    },
+    "https://www.primevideo.com/genre/science-fiction": {
+      "movies": "https://www.primevideo.com/detail/0J0SQMKFG51K9S3UTU9SDEMT7D",
+      "tv": "https://www.primevideo.com/detail/0N9BB22P2FZ8UD2BBLNX07RP22"
+    },
+    "__recent__/movies": {
+      "movies": "https://www.primevideo.com/detail/0I9HX3O5BH170HU9EZEBYSZACG"
+    },
+    "__recent__/tv": {
+      "tv": "https://www.primevideo.com/detail/0N9BNG78G7JKFTF9NKVBLPD9KM"
+    }
+  }
+}

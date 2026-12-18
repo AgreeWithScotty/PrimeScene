@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, Request, build_opener
 from .web_identity import USER_AGENT
 from .regional_hosts import (AUTH_WEB_HOSTS,PRIME_WEB_HOSTS,SECURITY_IMAGE_HOSTS,
-    SIGNIN_NAV_HOSTS,POLICY_REVISION,https_host,url_rejection)
+     SIGNIN_NAV_HOSTS,POLICY_REVISION,https_host,url_rejection,storefront_path)
 
 try:
     from .public_catalog import ORIGIN, StorefrontRedirect
@@ -82,6 +82,23 @@ def has_authentication_cookie(cookies):
                 and cookie.value and cookie.secure and not cookie.is_expired()):
             return True
     return False
+
+
+def signin_link(url):
+    """Only provider-declared HTTPS sign-in GETs, never registration/sign-out."""
+    host=trusted_host(url)
+    if host is None:return False
+    try:
+        parts=urlsplit(url);params=parse_qs(parts.query,max_num_fields=128)
+        if any(value in ('1','true') for key in ('signout','logout') for value in params.get(key,[])):return False
+        for key in ('openid.return_to','returnUrl'):
+            values=params.get(key,[])
+            if len(values)>1 or values and not trusted_host(urljoin(url,values[0])):return False
+        path=storefront_path(url).rstrip('/')
+        if host in PRIME_HOSTS:
+            return (path=='/auth-redirect' or path.startswith('/auth-redirect/ref=')) and params.get('signin')==['1']
+        return host in AMAZON_HOSTS and (path=='/ap/signin' or path.startswith('/ap/signin/ref='))
+    except (TypeError,ValueError):return False
 
 
 class SignInRedirect(HTTPRedirectHandler):
@@ -213,7 +230,7 @@ class Form:
 
 
 class SignInDocument(HTMLParser):
-    def __init__(self, html):
+    def __init__(self, html, *, address=ORIGIN):
         super().__init__()
         self.forms = []
         self.form = None
@@ -233,6 +250,7 @@ class SignInDocument(HTMLParser):
         self.embedded = []
         self.markers = set()
         self.profile_name = ''
+        self.address=address;self.signin_links=[]
         self._profile_depth = 0
         self._profile_text = []
         self.feed(html)
@@ -263,13 +281,13 @@ class SignInDocument(HTMLParser):
         if tag == 'script' and attrs.get('type') in ('application/json', 'a-state'):
             self.script_data = []
         if tag == 'a':
-            link = attrs.get('href') or ''
-            if link.startswith('/') and not link.startswith('//'):
-                link = ORIGIN + link
+            link=urljoin(self.address,attrs['href']) if attrs.get('href') else ''
+            if len(link)<=16384 and len(self.signin_links)<16 and signin_link(link) and link not in self.signin_links:
+                self.signin_links.append(link)
             if trusted_host(link) in PRIME_HOSTS:
                 parts = urlsplit(link)
                 params = parse_qs(parts.query)
-                if (parts.path.rstrip('/') == '/auth-redirect'
+                if (storefront_path(link).rstrip('/') == '/auth-redirect'
                         and (params.get('signout') == ['1'] or params.get('signin') == ['0'])):
                     self.signed_in_navigation = True
         if attrs.get('data-automation-id') == 'nav-active-profile-name':
@@ -434,7 +452,7 @@ def request_document(opener, url, *, fields=None, previous=None, observer=None, 
         content = response.read(MAX_DOCUMENT_BYTES + 1)
         if len(content) > MAX_DOCUMENT_BYTES:
             raise SignInError('Amazon returned a sign-in page that is too large.')
-        document = SignInDocument(content.decode(response.headers.get_content_charset() or 'utf-8', 'replace'))
+        document = SignInDocument(content.decode(response.headers.get_content_charset() or 'utf-8', 'replace'),address=response.url)
         if observer:
             emit({'event': 'form_inventory', 'stage': stage, 'forms': [
                 {'id': form.identity, 'action': route(urljoin(response.url, form.action)),
@@ -470,7 +488,7 @@ def request_document(opener, url, *, fields=None, previous=None, observer=None, 
                       'approval_required': document.approval_required, 'captcha_required': document.captcha_required,
                       'verification_choices': sum(len(form.choices) for form in document.forms),
                       'prompt_count': sum(len(form.prompts) for form in document.forms),
-                      'form_count': len(document.forms)})
+                       'form_count': len(document.forms),'declared_signin_links':len(document.signin_links)})
         emit({'event':'signin_request_complete','status':status,'address':route(response.url),
               'elapsed_ms':round((monotonic()-started)*1000),
               'result':'success' if status<400 else 'recoverable_challenge'})
@@ -498,6 +516,7 @@ def authenticate(cookies, prompt, *, observer=None, approve=None, choose=None, c
 
     url, page = state.get('response') or read_page(entry_url or ACCOUNT)
     attempted = state.setdefault('attempted_fields', set())
+    navigated=state.setdefault('signin_navigation',[])
     checked_storefront = False
     for _ in range(12):
         host = trusted_host(url)
@@ -547,10 +566,30 @@ def authenticate(cookies, prompt, *, observer=None, approve=None, choose=None, c
                     and not form.other_controls):
                 break
         else:
-            if host in PRIME_HOSTS and not checked_storefront:
-                checked_storefront = True
-                url, page = read_page(ORIGIN + '/')
+            # A signed-out Prime landing page is navigation, not an unusable
+            # login form. Follow its exact trusted sign-in link before asking
+            # for credentials. Never abandon a native device PKCE flow here.
+            links=getattr(page,'signin_links',())
+            next_link=next((link for link in links if link not in navigated),None)
+            if completion is None and next_link and len(navigated)<3:
+                navigated.append(next_link)
+                if observer:observer({'event':'signin_navigation_selected','stage':'signin_navigation',
+                    'source':route(url),'destination':route(next_link),'method':'GET',
+                    'declared_links':len(links),'navigation_step':len(navigated),
+                    'credentials_forwarded':False,'result':'started'})
+                url,page=read_page(next_link,stage='declared sign-in navigation')
                 continue
+            if host in PRIME_HOSTS and not checked_storefront and storefront_path(url).rstrip('/'):
+                checked_storefront = True
+                url, page = read_page(urljoin(url,'/'),stage='signed-out storefront discovery')
+                continue
+            if observer:observer({'event':'signin_next_step_unavailable','stage':'signin_navigation',
+                'address':route(url),'forms':len(page.forms),'declared_signin_links':len(links),
+                'navigation_steps':len(navigated),'native_device_flow':completion is not None,
+                'reason':('native_authorization_context_required' if completion is not None and next_link else
+                    'signin_navigation_limit' if next_link and len(navigated)>=3 else
+                    'signin_navigation_repeated' if links and not next_link else
+                    'no_supported_form_or_declared_signin_link'),'result':'failure'})
             raise SignInError('Smooth Prime could not verify your Prime Video session or read the next Amazon sign-in step.')
         names = {name for name, label, _ in form.prompts if label not in ('Amazon verification code', 'Amazon security image')}
         if names & attempted and not image_entry:

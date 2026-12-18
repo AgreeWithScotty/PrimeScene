@@ -1,0 +1,294 @@
+{
+  "version": "0.2.86",
+  "sha256": "e86a5dd0cc67ca7769dbc9f505db5d57dd17b16a33db92e38a8f3d0139240e2a",
+  "bytes": 7428594,
+  "files": 199,
+  "changed_files": [
+    "plugin.video.primeinterface/README.md",
+    "plugin.video.primeinterface/addon.xml",
+    "plugin.video.primeinterface/changelog.txt",
+    "plugin.video.primeinterface/resources/lib/artwork_cache.py",
+    "plugin.video.primeinterface/resources/lib/aurora.py",
+    "plugin.video.primeinterface/resources/lib/genre_artwork.json",
+    "plugin.video.primeinterface/resources/lib/genre_backdrops.py",
+    "plugin.video.primeinterface/resources/lib/genre_preload.py",
+    "plugin.video.primeinterface/resources/lib/genre_presentation.py",
+    "plugin.video.primeinterface/resources/lib/image_quality.py",
+    "plugin.video.primeinterface/resources/lib/service_host.py",
+    "plugin.video.primeinterface/resources/skins/Default/1080i/PrimeSceneHome.xml"
+  ],
+  "added_files": [
+    "plugin.video.primeinterface/resources/lib/genre_artwork.json",
+    "plugin.video.primeinterface/resources/lib/genre_preload.py",
+    "plugin.video.primeinterface/resources/lib/genre_presentation.py"
+  ],
+  "removed_files": [],
+  "kodi_ui_outcome_observed": false,
+  "mocked_provider_or_kodi_tests": false,
+  "actual_cold_originals": {
+    "attempt": "3b310fe248f66090",
+    "result": "success",
+    "cold_originals": 30,
+    "originals": 30,
+    "timings_ms": {
+      "first_four_movies": 891,
+      "all_originals": 3766
+    },
+    "total_bytes": 89822913,
+    "assets": [
+      {
+        "dimensions": [
+          3840,
+          2160
+        ],
+        "bytes": 3604228
+      },
+      {
+        "dimensions": [
+          1920,
+          1080
+        ],
+        "bytes": 1883178
+      },
+      {
+        "dimensions": [
+          3840,
+          2160
+        ],
+        "bytes": 5174875
+      },
+      {
+        "dimensions": [
+          1920,
+          1080
+        ],
+        "bytes": 3791835
+      },
+      {
+        "dimensions": [
+          3840,
+          2160
+        ],
+        "bytes": 7838746
+      },
+      {
+        "dimensions": [
+          3840,
+          2160
+        ],
+        "bytes": 1184290
+      },
+      {
+        "dimensions": [
+          3840,
+          2160
+        ],
+        "bytes": 682326
+      },
+      {
+        "dimensions": [
+          1920,
+          1080
+        ],
+        "bytes": 369220
+      },
+      {
+        "dimensions": [
+          3840,
+          1440
+        ],
+        "bytes": 3473393
+      },
+      {
+        "dimensions": [
+          3840,
+          2160
+        ],
+        "bytes": 3311668
+      },
+      {
+        "dimensions": [
+          3840,
+          2160
+        ],
+        "bytes": 3578648
+      },
+      {
+        "dimensions": [
+          3840,
+          2160
+        ],
+        "bytes": 4358406
+      },
+      {
+        "dimensions": [
+          1936,
+          1089
+        ],
+        "bytes": 500750
+      },
+      {
+        "dimensions": [
+          1920,
+          1080
+        ],
+        "bytes": 1673006
+      },
+      {
+        "dimensions": [
+          1920,
+          1080
+        ],
+        "bytes": 690865
+      },
+      {
+        "dimensions": [
+          1920,
+          1080
+        ],
+        "bytes": 3334177
+      },
+      {
+        "dimensions": [
+          1920,
+          1080
+        ],
+        "bytes": 838129
+      },
+      {
+        "dimensions": [
+          3840,
+          2160
+        ],
+        "bytes": 8101839
+      },
+      {
+        "dimensions": [
+          3840,
+          2160
+        ],
+        "bytes": 5259459
+      },
+      {
+        "dimensions": [
+          3840,
+          2160
+        ],
+        "bytes": 4828295
+      },
+      {
+        "dimensions": [
+          3840,
+          1440
+        ],
+        "bytes": 2479134
+      },
+      {
+        "dimensions": [
+          1920,
+          1080
+        ],
+        "bytes": 1327655
+      },
+      {
+        "dimensions": [
+          1920,
+          1080
+        ],
+        "bytes": 2164282
+      },
+      {
+        "dimensions": [
+          3840,
+          2160
+        ],
+        "bytes": 6135178
+      },
+      {
+        "dimensions": [
+          3840,
+          1440
+        ],
+        "bytes": 1459133
+      },
+      {
+        "dimensions": [
+          3840,
+          1440
+        ],
+        "bytes": 1882138
+      },
+      {
+        "dimensions": [
+          3840,
+          2160
+        ],
+        "bytes": 4816201
+      },
+      {
+        "dimensions": [
+          3840,
+          1440
+        ],
+        "bytes": 3137377
+      },
+      {
+        "dimensions": [
+          3840,
+          2160
+        ],
+        "bytes": 783040
+      },
+      {
+        "dimensions": [
+          3840,
+          2160
+        ],
+        "bytes": 1161442
+      }
+    ],
+    "account_used": false,
+    "response_mocked": false,
+    "kodi_rendering_tested": false
+  },
+  "actual_jpeg_reopen": {
+    "result": "actual_jpeg_reopen_verified",
+    "bytes": 3791835,
+    "sha256": "eaf487bb191c0aa4a31853c227333353532b8c31faacaae494292cacfd2ecd20",
+    "old_1MiB_probe_dimensions": null,
+    "stream_dimensions": [
+      1920,
+      1080
+    ],
+    "frame_header_offset": 2274815,
+    "fresh_cache_instance_retained_file": true,
+    "reopen_network_requests": 0,
+    "pixels_modified": false,
+    "scope": "Real downloaded Amazon JPEG file and production cache reopen; not Kodi rendering."
+  },
+  "genre_presentation_contract": {
+    "attempt": "8e85758a720113e2",
+    "result": "contract_passed",
+    "real_original_files": 30,
+    "genre_title_metadata_jobs_for_bootstrap": 0,
+    "pending_replacement_retains_current_image": true,
+    "finished_replacement_becomes_visible_candidate": true,
+    "other_cards_unchanged": true,
+    "cold_images_do_not_block_card_navigation": true,
+    "refresh_reuses_native_items": true,
+    "service_preload_precedes_observer_loop": true,
+    "new_input_blocking_splash": false,
+    "provider_mocked": false,
+    "kodi_screen_rendering_tested": false,
+    "scope": "Actual files, pending/completed replacement state, Python/XML policies; not physical NUC/Pi or native frame timing."
+  },
+  "shared_original_download": {
+    "result": "actual_shared_download_verified",
+    "original_downloads_completed": 1,
+    "two_cache_instances_reuse_original": true,
+    "lease_and_temporaries_released": true,
+    "account_used": false,
+    "provider_mocked": false,
+    "native_Kodi_service_tested": false
+  }
+}
