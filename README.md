@@ -1,8 +1,8 @@
 # Smooth Prime for Kodi
 
-Current public installer: **0.2.83**
+Current public installer: **0.2.87**
 
-[Download Smooth Prime 0.2.83](https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/release/packages/plugin.video.primeinterface/plugin.video.primeinterface-0.2.83.zip)
+[Download Smooth Prime 0.2.87](https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/release/packages/plugin.video.primeinterface/plugin.video.primeinterface-0.2.87.zip)
 
 Install and update through the [PrimeScene repository](https://agreewithscotty.github.io/PrimeScene/)
 or [ScottyWins](https://agreewithscotty.github.io/ScottyWins/).

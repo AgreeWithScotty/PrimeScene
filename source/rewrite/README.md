@@ -16,4 +16,4 @@ Actual read-only production-loader validation 489d67aa2289d5eb used a disposable
 
 Earlier cProfile provider measurements are included separately with timing scope. They are not NUC/Kodi native rendering, physical first-frame timing, a cold browser comparison, or provider-login/playback proof. No media playback or Kodi manipulation was performed. No promise of zero first-use network/decode latency is made from packet timings.
 
-All13 native files, Chrome pin/downloader, HD quality, original artwork quality/refresh modules, sign-in, seek/replay, component licenses and login+Chrome-only update cleanup remain unchanged. Public stays0.2.83; this is main/testing only.
+All13 native files, Chrome pin/downloader, HD quality, original artwork quality/refresh modules, sign-in, seek/replay, component licenses and login+Chrome-only update cleanup remain unchanged. Public release:0.2.87.

@@ -5,7 +5,7 @@
     "addons.xml": "81474e4f15b55ad232a066a2951ff69fb2e1df92b749eaccafc14894b8299cc9",
     "addons.xml.md5": "21db4ff6f741b3826df9c17b1c085f3fd0c71fcb65c29285d5329bab1de91f63",
     "LICENSE": "9cde3c70efddf57d01835501762961bac4ceb81250cf82f600fcfb9e534f6008",
-    "README.md": "f5f49252d701f3aa9eeda42b46e9a605f190cd08b0b5d0cf677edae4d457bc1b",
+    "README.md": "4fe9a6273d275c7e020790c5d6db8b7d54d0b3b90def22d6d92ef19fa2c89cba",
     "packages/plugin.video.primeinterface/changelog-0.2.77.txt": "4984d6aebd3ef306407bf7cab717e97542bcdefb19e846b28b4cbf54d2dd885f",
     "packages/plugin.video.primeinterface/plugin.video.primeinterface-0.2.77.zip": "ed4c32925a24808f478b7ea30e5af1f4013c3e41f104643522d95a4bbecd2935",
     "source/native-chrome-cdm/adapter-build.ninja": "9dc360244b466f5d86447ba751e74fd3f830d6a964d88035295b9e322242dcab",
@@ -28,12 +28,12 @@
     "source/native-chrome-cdm/wire_protocol.h": "1f15200fca63d6d88fedd177f90c71d449d8e0e79d85363cf30b685be4668619",
     "source/rewrite/addon.xml": "44f640a099652d0d450f95483aadbd4cc587c73d357ff1437994f316e7194287",
     "source/rewrite/change-0.2.77.json": "62721db0b11a33066943feb48dc635ed78b7f932a1d94b5eeb6a68548492a2f2",
-    "source/rewrite/changelog.txt": "e0682f121b25fc775101e8001b5921fda60813d78ef3c951da1c8770b18ea4f5",
+    "source/rewrite/changelog.txt": "a0aa5c6dd1f678be1d419911e949acdbb917e05a4c128449f671af6c1e1d005d",
     "source/rewrite/chrome_cdm_bridge.py": "6b1391412bb362ac83143de903787ad5074c5ac0ee55f5cfcf86028e661cbdb9",
     "source/rewrite/HELPER_PROTECTION_0.2.77.md": "31c4c22ce98b7455112c395a572092abca09c3eb3fc11b89e24a7a1a73623a72",
     "source/rewrite/LICENSE": "8b1ba204bb69a0ade2bfcf65ef294a920f6bb361b317dba43c7ef29d96332b9b",
     "source/rewrite/NOTICE.md": "d0d308db7db2a3cdd04a29e9b9f4235e298451d1c967d566a3c10897ab96b22a",
-    "source/rewrite/README.md": "3b0aec359360b81d0297d404d6b4d8be0b7afd326992d6de60fb66920e4a6b10",
+    "source/rewrite/README.md": "1110bace09ce34ed372d239f3d424c2030732e5230c2a788f77143e7c50c7cef",
     "source/native-chrome-cdm/upstream/Chromium-LICENSE.txt": "368cca1106be99d39ecd32a38d8305585d802a475effb66380b91ffc9bcf709b",
     "source/native-chrome-cdm/media/cdm/api/content_decryption_module.h": "33bfb3b5622ac594cbb6220928139bb933747dfceb031bd36b4eace114b5ec11",
     "source/native-chrome-cdm/media/cdm/api/content_decryption_module_export.h": "49a7cb22fdade5359aed8763f1c6902ae3b0347668ac54424f90d43b87192e2e",
@@ -196,5 +196,5 @@
   "public_index_source": "https://raw.githubusercontent.com/AgreeWithScotty/PrimeScene/release/addons.xml",
   "development_index": "development/addons.xml",
   "channel": "testing",
-  "public_app_version": "0.2.83"
+  "public_app_version": "0.2.87"
 }
