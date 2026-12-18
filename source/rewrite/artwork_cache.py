@@ -3,19 +3,32 @@ from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
 from threading import Event, Lock
-from time import monotonic
+from time import monotonic,time
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from urllib.error import HTTPError
+import os
 
 from .account_state import current_account, persist_if_current
 from .prime_diagnostics import DiagnosticLog, exception_details, route
 from .public_catalog import IMAGE_HOSTS, safe_url
-from .image_quality import pixel_dimensions,source_image,source_facts,POLICY_REVISION as ARTWORK_POLICY
+from .image_quality import pixel_dimensions,file_dimensions,source_image,source_facts,POLICY_REVISION as ARTWORK_POLICY
 from secrets import token_hex
 from .device_resources import resource_budget
 
 MAX_IMAGE_BYTES=32*1024*1024
+
+
+def _claim_download(path,request_id):
+    """Share one original download across service and interface invokers."""
+    lease=path.with_suffix(path.suffix+'.lease')
+    path.parent.mkdir(parents=True,exist_ok=True)
+    try:
+        if lease.exists() and time()-lease.stat().st_mtime>120:lease.unlink()
+        descriptor=os.open(str(lease),os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+    except FileExistsError:return None
+    with os.fdopen(descriptor,'w',encoding='ascii') as output:output.write(request_id)
+    return lease
 
 
 class _ImageRedirect(HTTPRedirectHandler):
@@ -43,7 +56,7 @@ class ImageCache:
         self.pending, self.failed = set(), {}
         self.failure_details={}
         self.futures={};self.priority_signature=None
-        self.native_only=set();self.invalid_cached={}
+        self.native_only=set();self.invalid_cached={};self.shared=set()
         budget=resource_budget();workers=budget.workers(2)
         self.pending_limit=6 if budget.constrained else 18
         self.pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix='PrimeArtwork')
@@ -93,8 +106,14 @@ class ImageCache:
         path=self.path(url)
         if path is None or not path.is_file():return None
         try:
-            with path.open('rb') as source:dimensions=pixel_dimensions(source.read(1024*1024))
+            started=monotonic()
+            with path.open('rb') as source:
+                dimensions=file_dimensions(source,MAX_IMAGE_BYTES);header_end=source.tell()
             with self.lock:self.metadata[url]=dimensions
+            self.report({'event':'artwork_cached_header_verified','stage':'image_cache_metadata',
+                'address':route(url),'pixel_dimensions':dimensions,'header_end_offset':header_end,
+                'header_policy':'bounded_segment_seek','file_size_limit_bytes':MAX_IMAGE_BYTES,
+                'elapsed_ms':round((monotonic()-started)*1000),'result':'success' if dimensions else 'failure'})
             return dimensions
         except Exception as error:
             self.report({'event':'artwork_cached_header_failed','stage':'image_cache_metadata','address':route(url),
@@ -135,6 +154,16 @@ class ImageCache:
             if path is not None and path.exists():self.local(url)
             if path is None or path.exists():
                 continue
+            lease=path.with_suffix(path.suffix+'.lease')
+            try:shared=lease.exists() and time()-lease.stat().st_mtime<=120
+            except OSError:shared=False
+            if shared:
+                if url not in self.shared:
+                    self.shared.add(url)
+                    self.report({'event':'artwork_preload_reused','stage':'artwork_queue','address':route(url),
+                        'reason':'another_invoker_preparing_original','result':'delegated'})
+                continue
+            self.shared.discard(url)
             with self.lock:
                 if (self.stop.is_set() or url in self.pending or monotonic()-self.failed.get(url,float('-inf'))<30
                         or len(self.pending) >= self.pending_limit):
@@ -146,7 +175,7 @@ class ImageCache:
         url=source_image(url);path=self.path(url)
         started, status = monotonic(), None
         response_type=None;server_request_id=None
-        request_id=token_hex(8);final=url
+        request_id=token_hex(8);final=url;lease=None;temporary=None
         with self.lock:visible=url in (self.priority_signature or ())
         self.report(dict(source_facts(url),event='artwork_ahead_started',request_id=request_id,stage='image_download',
             address=route(url),method='GET',queue_wait_ms=round((started-queued)*1000) if queued is not None else 0,
@@ -157,6 +186,13 @@ class ImageCache:
                 self.report({'event':'artwork_ahead_cancelled','request_id':request_id,'stage':'image_download',
                     'elapsed_ms':round((monotonic()-started)*1000),'result':'cancelled'})
                 return
+            lease=_claim_download(path,request_id)
+            if lease is None:
+                self.report({'event':'artwork_download_shared','request_id':request_id,'stage':'image_download',
+                    'address':route(url),'reason':'another_invoker_preparing_original','result':'delegated'})
+                return
+            # The other owner may have completed between queueing and claiming.
+            if self.local(url)!=url:return
             from .catalog_connections import KeepAliveHTTPSHandler
             request=Request(url,headers={'Accept':'image/*','Accept-Encoding':'identity'})
             request._prime_request_id=request_id;request._prime_stage='image_download'
@@ -184,8 +220,9 @@ class ImageCache:
                 return
 
             def write():
+                nonlocal temporary
                 path.parent.mkdir(parents=True, exist_ok=True)
-                temporary = path.with_suffix(path.suffix + '.new')
+                temporary = path.with_suffix(path.suffix+'.'+request_id+'.new')
                 temporary.write_bytes(content)
                 temporary.replace(path)
             stored = persist_if_current(self.g.DATA_PATH, self.epoch, write)
@@ -220,15 +257,22 @@ class ImageCache:
                          'elapsed_ms': round((monotonic() - started) * 1000),
                          'exception': exception_details(error), 'result': 'failure'})
         finally:
+            try:
+                if temporary is not None and temporary.exists():temporary.unlink()
+                if lease is not None and lease.exists() and lease.read_text(encoding='ascii')==request_id:lease.unlink()
+            except OSError as error:
+                self.report({'event':'artwork_download_cleanup_failed','request_id':request_id,'stage':'image_download_cleanup',
+                    'exception':exception_details(error),'result':'failure'})
             with self.lock:
                 self.pending.discard(url)
                 self.futures.pop(url,None)
 
-    def close(self):
-        self.stop.set()
+    def close(self,*,finish_inflight=False):
+        if not finish_inflight:self.stop.set()
         with self.lock:
             for future in self.futures.values():future.cancel()
         self.pool.shutdown(wait=True)
+        self.stop.set()
         self.connections.close()
         with self.lock:
             self.pending.clear()

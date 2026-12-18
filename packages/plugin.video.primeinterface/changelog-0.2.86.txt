@@ -1,0 +1,6 @@
+0.2.86
+- Prepare direct original genre artwork during Kodi service install/start and sign-in, ahead of opening the interface; remove per-genre/title artwork discovery from known-source startup.
+- Keep cards immediately navigable and retain their existing native items while navigation and artwork refresh; replace only finished new originals without clearing other cards.
+- Refresh artwork in the background with bounded concurrency and freshness tracking; keep the current image while its replacement downloads instead of freezing the artwork.
+- Fix valid originals being deleted/re-downloaded when JPEG metadata pushes the frame header beyond1MiB; share service/interface downloads and use unique atomic temporary files.
+- Keep original artwork quality, regional content routes, Pi3worker budgets, Watchlist and all native playback fixes. Main/Test only.

@@ -2,7 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Event,Lock
-from time import monotonic
+from time import monotonic,time
 from urllib.parse import urlsplit,parse_qsl,urlunsplit,urlencode
 import json,re
 from .account_state import current_account,persist_if_current
@@ -15,10 +15,12 @@ from .regional_hosts import PRIME_WEB_HOSTS,url_rejection,storefront_path
 from .public_catalog import _read_page,_shot_map,_first_shot,safe_url,detail_id,IMAGE_HOSTS,STOREFRONT_HOSTS
 
 _EXTRA={'__prime_movies__':'movies','__prime_tv__':'tv','__purchases__/movies':'movies','__purchases__/tv':'tv'}
+_RECENT={'__recent__/movies':'movies','__recent__/tv':'tv'}
+_SLOTS=dict(_EXTRA,**_RECENT)
 
 def genre_identity(address):
     """Cache identity only; requests still use Amazon's exact supplied URL."""
-    if address in _EXTRA:return address
+    if address in _SLOTS:return address
     parts=urlsplit(address)
     if parts.scheme!='https' or parts.hostname not in PRIME_WEB_HOSTS:return address
     path=storefront_path(address).rstrip('/') or '/'
@@ -130,30 +132,62 @@ class GenreBackdrops:
         self.pool=ThreadPoolExecutor(max_workers=workers,thread_name_prefix='PrimeGenreArt')
         self.gateway=CatalogGateway(g)
         self.futures,self.images,self.titles,self.pools={},{},{},{}
+        self.received={}
         self.claims={s:{} for s in ('movies','tv')};self.order=();self.failed=set();self.retry_after={};self.attempts={};self.sources={};self.failure_details={}
         self.path=Path(g.DATA_PATH)/'genre-backdrops.json'
         self.priority_signature=None;self.priority_section='movies';self.cache_ready_reported=set()
         self.report=DiagnosticLog(g.DATA_PATH,g.addon.getAddonInfo('version'),active=self.current,operation='genre_backdrop_preload')
         self.report(dict(budget.describe(),event='genre_resource_budget',stage='genre_backdrop_queue',workers=workers,result='observed'))
-        self._restore()
+        self.recent_cache={};self.recent_lock=Lock()
+        self._restore();self._bootstrap()
+    def _bootstrap(self):
+        # Public decorative artwork metadata travels with the application, so
+        # a fresh profile can request originals directly, without a serial
+        # category -> genre -> title discovery chain. No bundled photos, user
+        # data, catalog availability, authentication or playback routes.
+        try:
+            path=Path(__file__).with_name('genre_artwork.json')
+            if path.stat().st_size>128*1024:raise ValueError('Genre artwork bootstrap exceeds its limit')
+            value=json.loads(path.read_text(encoding='utf-8'))
+            if value.get('schema')!=1 or value.get('role')!='provider_title_backdrop':
+                raise ValueError('Unsupported genre artwork bootstrap')
+            count=0
+            for owner,sections in value['images'].items():
+                if owner not in _SLOTS and not safe_url(owner,STOREFRONT_HOSTS):continue
+                for section,address in sections.items():
+                    title=value.get('titles',{}).get(owner,{}).get(section)
+                    image=source_image(address)
+                    if (section not in ('movies','tv') or not safe_url(image,IMAGE_HOSTS)
+                            or not safe_url(title,STOREFRONT_HOSTS) or not detail_id(title)):continue
+                    if self.images.get(owner,{}).get(section):continue
+                    self.images.setdefault(owner,{})[section]=image
+                    self.titles.setdefault(owner,{})[section]=title;count+=1
+            self.report({'event':'genre_direct_artwork_metadata_ready','stage':'genre_bootstrap',
+                'originals':count,'metadata_requests':0,'bundled_photos':False,
+                'catalog_routes_overridden':False,'verified':value.get('verified'),'result':'success'})
+        except Exception as error:
+            self.report({'event':'genre_direct_artwork_metadata_failed','stage':'genre_bootstrap',
+                'exception':exception_details(error),'result':'failure'})
     def current(self):return not self.stop.is_set() and current_account(self.g.DATA_PATH,self.epoch)
     def _restore(self):
         if not self.path.exists():return
         try:
             if self.path.stat().st_size>1024*1024:raise ValueError('Genre artwork metadata exceeds its limit')
             value=json.loads(self.path.read_text())
-            if value.get('schema') not in (1,2,3) or value.get('epoch')!=self.epoch:return
+            if value.get('schema') not in (1,2,3,4) or value.get('epoch')!=self.epoch:return
             self.images={genre_identity(owner):{s:source_image(url) for s,url in sections.items()
                 if s in ('movies','tv') and safe_url(url,IMAGE_HOSTS)}
                 for owner,sections in value.get('images',{}).items()
-                if (owner in _EXTRA or safe_url(owner,STOREFRONT_HOSTS)) and isinstance(sections,dict)}
+                if (owner in _SLOTS or safe_url(owner,STOREFRONT_HOSTS)) and isinstance(sections,dict)}
             self.titles={genre_identity(owner):{s:url for s,url in sections.items() if s in ('movies','tv') and safe_url(url,STOREFRONT_HOSTS)}
                 for owner,sections in value.get('titles',{}).items() if genre_identity(owner) in self.images and isinstance(sections,dict)}
+            self.received={genre_identity(owner):stamp for owner,stamp in value.get('received',{}).items()
+                if isinstance(stamp,(int,float)) and 0<stamp<=time()}
             self.report({'event':'genre_backdrop_cache_restored','stage':'genre_backdrop_cache',
                 'genres':len(self.images),'schema':value.get('schema'),'deduplication_pending':True,'result':'success'})
         except Exception as error:
             self.report({'event':'genre_backdrop_cache_failed','stage':'genre_backdrop_cache','exception':exception_details(error),'result':'failure'})
-    def request(self,rows,*,section='movies',priority=()):
+    def request(self,rows,*,section='movies',priority=(),refresh=False):
         sources={genre_identity(row['address']):row['address'] for row in rows if safe_url(row.get('address'),STOREFRONT_HOSTS)}
         order=tuple(sources)
         with self.lock:
@@ -161,18 +195,18 @@ class GenreBackdrops:
             self.sources.update(sources)
             if order!=self.order:
                 self.order=order;self.claims={s:{} for s in ('movies','tv')};removed=0
-                for owner in order+tuple(_EXTRA):
-                    for section,url in list(self.images.get(owner,{}).items()):
-                        image='image:'+artwork_identity(url);title=self.titles.get(owner,{}).get(section)
+                for owner in order+tuple(_SLOTS):
+                    for kind,url in list(self.images.get(owner,{}).items()):
+                        image='image:'+artwork_identity(url);title=self.titles.get(owner,{}).get(kind)
                         keys=[image]+(['title:'+str(navigation_title(title))] if title else [])
-                        if any(k in self.claims[section] for k in keys):
-                            self.images[owner].pop(section,None);self.titles.get(owner,{}).pop(section,None);removed+=1
+                        if any(k in self.claims[kind] for k in keys):
+                            self.images[owner].pop(kind,None);self.titles.get(owner,{}).pop(kind,None);removed+=1
                         else:
-                            for key in keys:self.claims[section][key]=owner
+                            for key in keys:self.claims[kind][key]=owner
                 self.report({'event':'genre_cached_duplicates_removed','stage':'genre_backdrop_cache',
                     'removed':removed,'section_scoped':True,'result':'success'})
             front=tuple(dict.fromkeys(genre_identity(address) for address in priority
-                if genre_identity(address) in sources or address in _EXTRA))
+                if genre_identity(address) in sources or address in _SLOTS))
             signature=(section,front)
             if signature!=self.priority_signature:
                 self.priority_signature=signature;self.priority_section=section;cancelled=0
@@ -188,13 +222,14 @@ class GenreBackdrops:
             needs_pool=any(not (self.images.get(owner) or {}).get(kind) and not any(
                 (self.pools.get(address) or {}).get(kind) for address in order) for owner,kind in _EXTRA.items())
             seed=next((owner for owner in front+order if owner in sources and owner not in self.pools),None) if needs_pool else None
-            scheduled=front+tuple(owner for owner in order+tuple(_EXTRA) if owner not in front)
+            scheduled=front+tuple(owner for owner in order+tuple(_SLOTS) if owner not in front)
             for owner in scheduled:
                 future=self.futures.get(owner)
-                expected=(_EXTRA[owner],) if owner in _EXTRA else tuple(s for s,cards in self.pools.get(owner,{}).items() if cards) or ('movies','tv')
+                expected=(_SLOTS[owner],) if owner in _SLOTS else tuple(s for s,cards in self.pools.get(owner,{}).items() if cards) or ('movies','tv')
                 missing=any(not (self.images.get(owner) or {}).get(s) for s in expected)
                 pool_seed=owner==seed and owner not in self.pools
-                if not missing and not pool_seed:
+                refresh_due=refresh and time()-self.received.get(owner,0)>=3600
+                if not missing and not pool_seed and not refresh_due:
                     if owner not in self.cache_ready_reported:
                         self.cache_ready_reported.add(owner)
                         self.report({'event':'genre_backdrop_metadata_reused','stage':'genre_backdrop_cache',
@@ -202,14 +237,22 @@ class GenreBackdrops:
                             'cached_sections':sorted(self.images.get(owner) or {}),'metadata_requests':0,'result':'success'})
                     continue
                 if future is not None and (not future.done() or monotonic()<self.retry_after.get(owner,0)):continue
-                if owner in _EXTRA and not any((self.pools.get(address) or {}).get(_EXTRA[owner]) for address in order):continue
+                # Refresh one decorative source at a time. Catalog navigation
+                # and input must not compete with a full artwork crawl.
+                if refresh_due and not missing and any(not f.done() for f in self.futures.values()):continue
+                if owner in _EXTRA and not any((self.pools.get(address) or {}).get(_EXTRA[owner]) for address in order):
+                    if refresh_due and not missing:self.received[owner]=time()
+                    continue
                 self.attempts[owner]=self.attempts.get(owner,0)+1
+                if refresh_due:self.received[owner]=time()
                 delay=min(120,5*2**min(self.attempts[owner]-1,5));self.retry_after[owner]=monotonic()+delay
                 queued=monotonic()
-                self.futures[owner]=self.pool.submit(self._read_extra,owner,_EXTRA[owner],queued) if owner in _EXTRA else self.pool.submit(self._read,owner,queued)
+                self.futures[owner]=(self.pool.submit(self._read_recent,owner,_RECENT[owner],queued,refresh_due) if owner in _RECENT else
+                    self.pool.submit(self._read_extra,owner,_EXTRA[owner],queued,refresh_due) if owner in _EXTRA else self.pool.submit(self._read,owner,queued,refresh_due))
                 self.report({'event':'genre_metadata_attempt_queued','stage':'genre_backdrop_preload',
                     'address':route(owner) if owner not in _EXTRA else {'tile':owner},
                     'visible_priority':owner in front,'active_section':section,'candidate_pool_seed':pool_seed,
+                    'refresh_existing_artwork':refresh_due,'existing_images_retained':True,
                     'artwork_attempt':self.attempts[owner],'retry_delay_seconds':delay,
                     'result':'retrying' if self.attempts[owner]>1 else 'started'})
     def _claim(self,owner,section,title,image):
@@ -225,19 +268,19 @@ class GenreBackdrops:
         with self.lock:
             if self.titles.get(owner,{}).get(section)==title:return
             if self.claims[section].get(key)==owner:self.claims[section].pop(key,None)
-    def _select(self,client,owner,choices=None,candidate_ready=None,section_ready=None):
+    def _select(self,client,owner,choices=None,candidate_ready=None,section_ready=None,refresh=False):
         selected={}
         with self.lock:
             section=self.priority_section
-            order=(_EXTRA[owner],) if owner in _EXTRA else (section,'tv' if section=='movies' else 'movies')
-            needed=tuple(s for s in order if not (self.images.get(owner) or {}).get(s))
+            order=(_SLOTS[owner],) if owner in _SLOTS else (section,'tv' if section=='movies' else 'movies')
+            needed=tuple(s for s in order if refresh or not (self.images.get(owner) or {}).get(s))
         def claim(section,title,image):
             accepted=self._claim(owner,section,title,image)
             if accepted and image:selected[section]=title
             return accepted
         images=read_backdrops(client,self.sources.get(owner,owner),self.report,self.current,claim=claim,
             release=lambda s,t:self._release(owner,s,t),choices=choices,candidate_ready=candidate_ready,
-            preferred=self.titles.get(owner,{}),section_ready=section_ready,sections=needed)
+            preferred=None if refresh else self.titles.get(owner,{}),section_ready=section_ready,sections=needed)
         return images,selected
     def _commit(self,owner,result,titles,started):
         if not self.current():return
@@ -248,9 +291,10 @@ class GenreBackdrops:
                 for key,address in list(self.claims[section].items()):
                     if address==owner and key not in keep:self.claims[section].pop(key,None)
             self.images.setdefault(owner,{}).update(result);self.titles.setdefault(owner,{}).update(titles)
+            self.received[owner]=time()
             if result:self.failed.discard(owner);self.failure_details.pop(owner,None)
             self.retry_after[owner]=monotonic()+min(120,5*2**min(self.attempts.get(owner,1)-1,5))
-            saved={'schema':3,'epoch':self.epoch,'images':dict(self.images),'titles':dict(self.titles)}
+            saved={'schema':4,'epoch':self.epoch,'images':dict(self.images),'titles':dict(self.titles),'received':dict(self.received)}
             def write():
                 self.path.parent.mkdir(parents=True,exist_ok=True)
                 temporary=self.path.with_suffix('.new');temporary.write_text(json.dumps(saved));temporary.replace(self.path)
@@ -259,7 +303,7 @@ class GenreBackdrops:
             'address':route(owner) if owner not in _EXTRA else {'tile':owner},'sections':sorted(result),
             'elapsed_ms':round((monotonic()-started)*1000),'duplicate_fallback_used':False,
             'result':'success' if stored and result else 'unavailable' if stored else 'cancelled'})
-    def _read(self,address,queued=None):
+    def _read(self,address,queued=None,refresh=False):
         started=monotonic()
         try:
             if not self.current():return
@@ -271,7 +315,7 @@ class GenreBackdrops:
                     if not self.stop.is_set():self.pools[address]=choices
             with self.gateway.session(self.current,self.report) as client:
                 result,titles=self._select(client,address,candidate_ready=ready,
-                    section_ready=lambda s,url,title:self._commit(address,{s:url},{s:title},started))
+                    section_ready=lambda s,url,title:self._commit(address,{s:url},{s:title},started),refresh=refresh)
             if not result:
                 with self.lock:
                     expected=tuple(s for s,cards in self.pools.get(address,{}).items() if cards) or ('movies','tv')
@@ -284,7 +328,7 @@ class GenreBackdrops:
                 if not self.stop.is_set():
                     self.retry_after[address]=monotonic()+min(120,5*2**min(self.attempts.get(address,1)-1,5))
         except Exception as error:self._failed(address,error,started)
-    def _read_extra(self,owner,section,queued=None):
+    def _read_extra(self,owner,section,queued=None,refresh=False):
         started=monotonic()
         try:
             if not self.current():return
@@ -295,7 +339,19 @@ class GenreBackdrops:
                     'tile':owner,'section':section,'metadata_pages_requested':0,'result':'unavailable'})
                 return
             with self.gateway.session(self.current,self.report) as client:
-                result,titles=self._select(client,owner,choices=choices)
+                result,titles=self._select(client,owner,choices=choices,refresh=refresh)
+            self._commit(owner,result,titles,started)
+        except Exception as error:self._failed(owner,error,started)
+    def _read_recent(self,owner,section,queued=None,refresh=False):
+        started=monotonic()
+        try:
+            from .recent_catalog import read
+            if not self.current():return
+            with self.gateway.session(self.current,self.report) as client:
+                with self.recent_lock:
+                    page=read(client,section,self.report,self.recent_cache,self.current)
+                if page is None:return
+                result,titles=self._select(client,owner,choices={section:page.cards},refresh=refresh)
             self._commit(owner,result,titles,started)
         except Exception as error:self._failed(owner,error,started)
     def _failed(self,owner,error,started):
