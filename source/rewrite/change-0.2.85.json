@@ -1,0 +1,146 @@
+{
+  "version": "0.2.85",
+  "sha256": "a57e7b90d737793044fffa9f4cc578248557b6ce7ce2d2cf519cac8dee332bf3",
+  "bytes": 7419759,
+  "files": 196,
+  "changed_files": [
+    "plugin.video.primeinterface/README.md",
+    "plugin.video.primeinterface/addon.xml",
+    "plugin.video.primeinterface/changelog.txt",
+    "plugin.video.primeinterface/resources/lib/artwork_cache.py",
+    "plugin.video.primeinterface/resources/lib/device_resources.py",
+    "plugin.video.primeinterface/resources/lib/genre_backdrops.py",
+    "plugin.video.primeinterface/resources/lib/navigation.py",
+    "plugin.video.primeinterface/resources/lib/playback_engine.py",
+    "plugin.video.primeinterface/resources/lib/prime_login.py",
+    "plugin.video.primeinterface/resources/lib/prime_signin.py"
+  ],
+  "added_files": [
+    "plugin.video.primeinterface/resources/lib/device_resources.py"
+  ],
+  "removed_files": [],
+  "kodi_ui_outcome_observed": false,
+  "mocked_provider_or_kodi_tests": false,
+  "actual_signin_navigation": {
+    "attempt": "f9b7798ff9035aae",
+    "result": "actual_landing_to_native_prompt_verified",
+    "before": {
+      "returned": null,
+      "error": "Smooth Prime could not verify your Prime Video session or read the next Amazon sign-in step.",
+      "prompts": [],
+      "HTTP_requests": 1,
+      "POST_requests": 0,
+      "declared_navigation_followed": 0
+    },
+    "after": {
+      "returned": false,
+      "error": null,
+      "prompts": [
+        {
+          "label": "Amazon email or mobile number",
+          "masked": false
+        }
+      ],
+      "HTTP_requests": 1,
+      "POST_requests": 0,
+      "declared_navigation_followed": 1
+    },
+    "provider_responses_mocked": false,
+    "existing_account_session_used": false,
+    "credentials_submitted": false,
+    "authenticated_session_completed": false,
+    "native_Kodi_UI_tested": false,
+    "security_boundary_rejections": 6,
+    "regional_relative_link_policy_checked": true,
+    "commenters_exact_response_observed": false
+  },
+  "device_budget_checks": {
+    "result": "device_budget_policy_and_syntax_passed",
+    "fixtures": 7,
+    "scope": "model_detection_and_worker_policy_only",
+    "actual_host": {
+      "device_family": "default",
+      "device_model": null,
+      "architecture": "AMD64",
+      "physical_memory_mib": null,
+      "background_work_bounded": false,
+      "detection": "not_linux",
+      "quality_cap_applied": false
+    },
+    "actual_Pi_hardware_used": false,
+    "Pi_performance_or_playback_verified": false,
+    "Python38_modules_checked": [
+      "device_resources.py",
+      "prime_signin.py",
+      "prime_login.py",
+      "artwork_cache.py",
+      "genre_backdrops.py",
+      "navigation.py",
+      "playback_engine.py"
+    ],
+    "video_and_artwork_quality_caps_added": false
+  },
+  "actual_rings_metadata": {
+    "attempt": "47f886b3109691e4",
+    "title": "The Rings of Power",
+    "season": 1,
+    "credential_type": "saved_website_session",
+    "requested_profile": "production_L3_HD_resource_parameters",
+    "actual_Pi_hardware_used": false,
+    "license_requested": false,
+    "media_segments_requested": false,
+    "media_played": false,
+    "account_modified": false,
+    "provider_responses_mocked": false,
+    "episodes_parsed": 8,
+    "episode": 1,
+    "resource_status": 200,
+    "server_error_codes": [],
+    "manifest_candidates": 2,
+    "manifest_status": 200,
+    "periods": 1,
+    "video_dimensions": [
+      [
+        480,
+        200
+      ],
+      [
+        512,
+        208
+      ],
+      [
+        640,
+        272
+      ],
+      [
+        704,
+        296
+      ],
+      [
+        960,
+        400
+      ],
+      [
+        1280,
+        528
+      ],
+      [
+        1920,
+        800
+      ]
+    ],
+    "codecs": [
+      "avc1.4D4016",
+      "avc1.4D401E",
+      "avc1.4D401F",
+      "avc1.64001F",
+      "avc1.640028",
+      "mp4a.40.2",
+      "mp4a.40.29",
+      "mp4a.40.5"
+    ],
+    "current_manifest_parser": "accepted",
+    "normalized_bytes": 9379595,
+    "result": "actual_rings_metadata_audited"
+  }
+}

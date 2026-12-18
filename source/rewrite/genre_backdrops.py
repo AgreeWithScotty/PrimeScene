@@ -9,6 +9,7 @@ from .account_state import current_account,persist_if_current
 from .catalog_gateway import CatalogGateway
 from .detail_catalog import documents,state_records
 from .image_quality import source_image
+from .device_resources import resource_budget
 from .prime_diagnostics import DiagnosticLog,exception_details,route
 from .regional_hosts import PRIME_WEB_HOSTS,url_rejection,storefront_path
 from .public_catalog import _read_page,_shot_map,_first_shot,safe_url,detail_id,IMAGE_HOSTS,STOREFRONT_HOSTS
@@ -125,13 +126,15 @@ def read_backdrops(client,address,report,active,*,claim=None,release=None,choice
 class GenreBackdrops:
     def __init__(self,g,epoch):
         self.g,self.epoch=g,epoch;self.stop=Event();self.lock=Lock()
-        self.pool=ThreadPoolExecutor(max_workers=4,thread_name_prefix='PrimeGenreArt')
+        budget=resource_budget();workers=budget.workers(4)
+        self.pool=ThreadPoolExecutor(max_workers=workers,thread_name_prefix='PrimeGenreArt')
         self.gateway=CatalogGateway(g)
         self.futures,self.images,self.titles,self.pools={},{},{},{}
         self.claims={s:{} for s in ('movies','tv')};self.order=();self.failed=set();self.retry_after={};self.attempts={};self.sources={};self.failure_details={}
         self.path=Path(g.DATA_PATH)/'genre-backdrops.json'
         self.priority_signature=None;self.priority_section='movies';self.cache_ready_reported=set()
         self.report=DiagnosticLog(g.DATA_PATH,g.addon.getAddonInfo('version'),active=self.current,operation='genre_backdrop_preload')
+        self.report(dict(budget.describe(),event='genre_resource_budget',stage='genre_backdrop_queue',workers=workers,result='observed'))
         self._restore()
     def current(self):return not self.stop.is_set() and current_account(self.g.DATA_PATH,self.epoch)
     def _restore(self):

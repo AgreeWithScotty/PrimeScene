@@ -13,6 +13,7 @@ from .prime_diagnostics import DiagnosticLog, exception_details, route
 from .public_catalog import IMAGE_HOSTS, safe_url
 from .image_quality import pixel_dimensions,source_image,source_facts,POLICY_REVISION as ARTWORK_POLICY
 from secrets import token_hex
+from .device_resources import resource_budget
 
 MAX_IMAGE_BYTES=32*1024*1024
 
@@ -43,10 +44,14 @@ class ImageCache:
         self.failure_details={}
         self.futures={};self.priority_signature=None
         self.native_only=set();self.invalid_cached={}
-        self.pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix='PrimeArtwork')
+        budget=resource_budget();workers=budget.workers(2)
+        self.pending_limit=6 if budget.constrained else 18
+        self.pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix='PrimeArtwork')
         self.report = DiagnosticLog(g.DATA_PATH, g.addon.getAddonInfo('version'),
                                     active=lambda: not self.stop.is_set() and current_account(g.DATA_PATH, epoch),
                                     operation='genre_artwork' if genre else 'artwork')
+        self.report(dict(budget.describe(),event='artwork_resource_budget',stage='artwork_queue',
+            workers=workers,pending_limit=self.pending_limit,result='observed'))
         from .catalog_connections import CatalogConnections
         self.connections=CatalogConnections(lambda:not self.stop.is_set() and current_account(g.DATA_PATH,epoch))
 
@@ -132,7 +137,7 @@ class ImageCache:
                 continue
             with self.lock:
                 if (self.stop.is_set() or url in self.pending or monotonic()-self.failed.get(url,float('-inf'))<30
-                        or len(self.pending) >= 18):
+                        or len(self.pending) >= self.pending_limit):
                     continue
                 self.pending.add(url)
                 self.futures[url]=self.pool.submit(self._download, url, path,monotonic())

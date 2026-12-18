@@ -351,6 +351,8 @@ def _play_attempt(identifier,name,material,handle,resume_mode,outcome,retry_stat
         'resume_mode':resume_mode,'startup_revision':STARTUP_REVISION,
         'kodi':xbmc.getInfoLabel('System.BuildVersion'),'result':'started'})
     display_state(report,'before_prepare')
+    from .device_resources import resource_budget
+    report(dict(resource_budget().describe(),event='playback_device_resources',stage='device_capability',result='observed'))
     try:
         from inputstreamhelper import Helper
         device_platform=next((name for name,condition in (
