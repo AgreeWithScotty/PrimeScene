@@ -12,6 +12,7 @@ from .account_state import account_epoch, current_account, persist_if_current
 from .catalog_gateway import CatalogGateway
 from .prime_diagnostics import DiagnosticLog, exception_details
 from .public_catalog import STOREFRONT_HOSTS, safe_url
+from .device_resources import resource_budget
 
 ROOTS = ('__watching__', '__prime_movies__', '__prime_tv__', '__prime_sports__', '__service_directory__',
     '__prime_purchases__','__prime_watchlist__','__purchases__/movies','__purchases__/tv','__recent__/movies','__recent__/tv')
@@ -28,10 +29,12 @@ class StorefrontLoader:
         self.epoch = account_epoch(g.DATA_PATH)
         self.stop = Event()
         self.lock = RLock()
-        self.pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix='PrimePages')
-        self.background = ThreadPoolExecutor(max_workers=2, thread_name_prefix='PrimePreload')
-        self.preview = ThreadPoolExecutor(max_workers=2, thread_name_prefix='PrimeGenrePreview')
-        self.personal = ThreadPoolExecutor(max_workers=2,thread_name_prefix='PrimePersonal')
+        budget=resource_budget();workers=budget.workers(2)
+        self.worker_limit=workers
+        self.pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix='PrimePages')
+        self.background = ThreadPoolExecutor(max_workers=workers, thread_name_prefix='PrimePreload')
+        self.preview = ThreadPoolExecutor(max_workers=workers, thread_name_prefix='PrimeGenrePreview')
+        self.personal = ThreadPoolExecutor(max_workers=workers,thread_name_prefix='PrimePersonal')
         self.ready = ready
         self.readers = {}
         for root in ROOTS:
@@ -47,6 +50,8 @@ class StorefrontLoader:
         self.folder = Path(g.DATA_PATH) / 'navigation-cache'
         self.report = DiagnosticLog(g.DATA_PATH, g.addon.getAddonInfo('version'),
                                     active=self.current, operation='navigation')
+        self.report(dict(budget.describe(),event='catalog_resource_budget',stage='preload',workers_per_lane=workers,
+            interactive_lanes_separate=True,result='observed'))
         for root in ROOTS:
             self._load_saved(root)
 
@@ -78,8 +83,8 @@ class StorefrontLoader:
         for path in ('__prime_movies__','__prime_tv__','__service_directory__','__prime_watchlist__','__watching__'):
             self.request(path, background=True)
         self.report({'event':'startup_catalog_preload_started','stage':'preload',
-            'sections':['movies','tv','service_directory','watchlist','in_progress'],'background_workers':2,'foreground_workers':2,
-            'personal_workers':2,'saved_watchlist_cards':len((preview or {}).get('rows') or []),
+            'sections':['movies','tv','service_directory','watchlist','in_progress'],'background_workers':self.worker_limit,'foreground_workers':self.worker_limit,
+            'personal_workers':self.worker_limit,'preview_workers':self.worker_limit,'saved_watchlist_cards':len((preview or {}).get('rows') or []),
             'watchlist_revalidated':True,'progress_disk_cache_used':False,'result':'success'})
 
     def preload_focus(self,path,adjacent=()):

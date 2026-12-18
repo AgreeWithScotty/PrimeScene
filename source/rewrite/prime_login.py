@@ -270,7 +270,7 @@ def finish_security_challenge(address, html, request_epoch):
         jar = load_session(g.DATA_PATH)
         for cookie in jar:
             observe.secret(cookie.value)
-        document = SignInDocument(html)
+        document = SignInDocument(html,address=address)
         observe({'event': 'session_challenge_started', 'stage': 'challenge_parse',
             'markers': sorted(document.markers), 'forms': len(document.forms),
             'code_fields': sum(label == 'Amazon verification code' for form in document.forms for _,label,_ in form.prompts),

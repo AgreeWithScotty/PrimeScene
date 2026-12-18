@@ -1,0 +1,6 @@
+0.2.85
+- Follow Amazon's declared trusted sign-in link when a signed-out landing page appears before the email form, instead of stopping with the next-sign-in-step error.
+- Resolve relative authentication links against the actual regional response address; retain strict HTTPS/host/return-route checks and bounded navigation.
+- Limit parallel catalog, genre and original-artwork work on positively identified Raspberry Pi 3 devices, retaining separate interactive request lanes.
+- Record sign-in navigation outcomes and detected device/memory/worker budgets without adding video or artwork quality caps.
+- Preserve all existing native Kodi playback, original-quality artwork, Watchlist, regional, replay and cache-priority fixes.
