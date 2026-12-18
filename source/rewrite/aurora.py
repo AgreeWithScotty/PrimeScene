@@ -640,7 +640,7 @@ class AuroraHome(xbmcgui.WindowXML):
         self._allow_enrich = True
         self.loader = None
         self.image_cache = None
-        self.genre_image_cache=None;self.genre_backdrops=None
+        self.genre_image_cache=None;self.genre_backdrops=None;self.genre_presentation=None
         self._startup=None;self._genre_discovery='pending';self._genre_warm_signature=None
         self.visual_worker = None
         self.items, self.row_keys = [], set()
@@ -846,6 +846,18 @@ class AuroraHome(xbmcgui.WindowXML):
         self._artwork_observation={'started':monotonic(),'signature':None}
         self._genre_discovery='pending';self._genre_warm_signature=None
         self.setProperty('StartupSplash','');self.setProperty('StartupNotice','')
+        # Public direct sources are available before any catalog/network work.
+        # The service has already been warming them during install/start/sign-in.
+        from .account_state import account_epoch
+        from .genre_backdrops import GenreBackdrops
+        from .genre_presentation import GenrePresentation
+        from .genre_catalog import published_genres
+        art_epoch=self.account_generation or account_epoch(self.g.DATA_PATH)
+        self.genre_image_cache=ImageCache(self.g,art_epoch,genre=True)
+        self.genre_backdrops=GenreBackdrops(self.g,art_epoch)
+        self.genre_presentation=GenrePresentation(self.performance)
+        for target in ('movies','tv'):self.genre_cache[target]=published_genres()
+        self._prepare_genre_views()
         self.setProperty('ArtworkRecovery','1')
         self.setProperty('GenreEntryFocus','1')
         self._show_genres(301,focus_grid=False)
@@ -854,10 +866,10 @@ class AuroraHome(xbmcgui.WindowXML):
             'initial_view':'movie_genres','catalog_pages_requested':0,'result':'success' if self.getFocusId()==301 else 'failure'})
         self.performance({'event':'interface_configuration','stage':'presentation',
             'content_columns':4,'content_rows':1,'content_flow':'horizontal_fixedlist','content_card_ratio':'16:9','base_background':'000000',
-            'genre_artwork':'preloaded_amazon_title_backdrops','genre_layout':'expanding_cinematic_planes',
+            'genre_artwork':'direct_originals_ready_replacements','genre_layout':'expanding_cinematic_planes',
             'startup_splash_min_seconds':0,'startup_waits_for_artwork':False,'bundled_genre_backgrounds':False,
-            'startup_artwork_section':'movies','startup_artwork_count':4,'remaining_genres_continue':True,
-            'presentation_revision':'personal-lists-distinct-art-recovery-draft','genre_artwork_metadata_pages_per_genre':1,
+            'startup_artwork_section':'movies','startup_artwork_count':0,'remaining_genres_continue':True,
+            'presentation_revision':'in_place_genre_refresh_v2','genre_artwork_metadata_pages_per_genre':0,
             'startup_artwork_max_wait_seconds':0,'startup_waits_for_tv_metadata':False,
             'genre_plane_width':1600,'genre_edge_plane_width':1760,'genre_spine_width':160,'genre_transition_ms':320,
             'genre_preview_first_pages':2,'genre_preview_lane':'separate_from_startup_pagination',
@@ -926,6 +938,8 @@ class AuroraHome(xbmcgui.WindowXML):
             finally:self._account_refreshing=False
 
     def show_signed_out(self):
+        if self.genre_presentation is not None:self.genre_presentation.clear()
+        self.setProperty('GenreReady','')
         self._startup=None;self.setProperty('StartupSplash','');self.setProperty('ArtworkRecovery','')
         self._genre_warm_signature=None;self._genre_panel_reported=None;self.artwork.clear()
         self._signed_out_view = True
@@ -1784,9 +1798,6 @@ class AuroraHome(xbmcgui.WindowXML):
             self.metadata_bridge = CatalogGateway(self.g)
             self.loader = StorefrontLoader(self.g,ready=self._catalog_preload_ready)
             self.image_cache = ImageCache(self.g, self.loader.epoch)
-            self.genre_image_cache=ImageCache(self.g,self.loader.epoch,genre=True)
-            from .genre_backdrops import GenreBackdrops
-            self.genre_backdrops=GenreBackdrops(self.g,self.loader.epoch)
             self.description_cache = DescriptionCache(self.g, self.loader.epoch, self.performance)
             self.loader.preload_startup()
             record(self.g, 'catalog_worker_ready')
@@ -2151,7 +2162,9 @@ class AuroraHome(xbmcgui.WindowXML):
     def _visual_loop(self):
         """Keep expensive title drawing and image downloads away from input/binding."""
         while not self.stop.is_set():
-            try:self._warm_genre_backdrops()
+            try:
+                self._warm_genre_backdrops()
+                self._prepare_genre_views()
             except Exception as error:self.performance({'event':'genre_background_preload_failed','stage':'tile_artwork',
                 'exception':exception_details(error),'result':'failure'})
             if xbmc.getCondVisibility('Window.IsVisible(fullscreenvideo)'):
@@ -2310,20 +2323,22 @@ class AuroraHome(xbmcgui.WindowXML):
         visible=displayed[selected:selected+4] if displayed else rows[:4]
         front=tuple(row.get('address') or row.get('path') for row in visible)
         for target in ('movies','tv'):
-            for address in [row['address'] for row in rows]+['__prime_'+target+'__','__purchases__/'+target]:
+            for address in [row['address'] for row in rows]+['__prime_'+target+'__','__purchases__/'+target,'__recent__/'+target]:
                 image=gallery.image(target,address)
                 if image:gallery.refresh_failed_image(target,address,image,cache.failure_status(image))
-        gallery.request(rows,section=section,priority=front)
+        visible_sources=[gallery.image(section,address) for address in front]
+        refresh_ready=(self._genre_discovery=='complete' and bool(visible_sources)
+            and all(image and cache.local(image)!=image for image in visible_sources))
+        gallery.request(rows,section=section,priority=front,refresh=refresh_ready)
         priority=[];remaining=[]
         for row in visible:
             path=row.get('path') or row.get('address')
-            image=(self._tile_art.get(path,'') if str(path).startswith('__recent__/') else
-                gallery.image(section,row.get('address') or path))
+            image=gallery.image(section,row.get('address') or path)
             if image:priority.append(image)
         for target in (section,'movies' if section=='tv' else 'tv'):
             remaining.extend(gallery.image(target,row['address']) for row in rows if gallery.image(target,row['address']))
             paths=('__prime_'+target+'__','__purchases__/'+target,'__recent__/'+target)
-            remaining.extend((self._tile_art.get(path,'') if path.startswith('__recent__/') else gallery.image(target,path)) for path in paths)
+            remaining.extend(gallery.image(target,path) for path in paths)
         remaining=[image for image in dict.fromkeys(remaining) if image and image not in priority]
         signature=(section,front,tuple(dict.fromkeys(priority)))
         if signature!=self._genre_warm_signature:
@@ -2333,14 +2348,24 @@ class AuroraHome(xbmcgui.WindowXML):
                 'resolution_policy':'provider_original_master','result':'prioritized'})
         cache.warm(priority,priority=True)
         self._genre_warm_signature=signature
-        # While the whole visible window still lacks metadata, leave download
-        # slots free for it instead of filling both with the other section.
+        # Sources are already declared by the public artwork bootstrap. Keep
+        # every tile in the active section ahead of the other section.
         if priority or not visible:cache.warm(remaining)
         for image in dict.fromkeys(priority+remaining):
             local=cache.local(image)
             if local!=image:
                 cache.dimensions(image)
                 self._track_tile_art(image);self._track_tile_art(local)
+
+    def _prepare_genre_views(self):
+        gallery,cache,views=self.genre_backdrops,self.genre_image_cache,self.genre_presentation
+        if gallery is None or cache is None or views is None or not gallery.current():return
+        from .browse_tiles import genres
+        with self.lock:
+            sections={section:genres(section,list(self.genre_cache.get(section) or self.genre_cache.get('movies',[])))
+                for section in ('movies','tv')}
+        for section,rows in sections.items():
+            if rows:views.prepare(section,rows,gallery,cache)
 
     def _advance_startup(self):
         """Observe artwork readiness after the interface is already usable."""
@@ -2894,7 +2919,7 @@ class AuroraHome(xbmcgui.WindowXML):
         if section!='extras' and section not in self.genre_requested:
             self.genre_requested.add(section);self.genre_jobs.put(section)
         if self.genre_owner==owner and self.getProperty('GenrePanel'):
-            if focus_grid:self.setFocusId(self._browse_control_id())
+            if focus_grid:self.setFocusId(self._browse_control_id() if self.getProperty('GenreReady') else owner)
             return
         with self.lock:
             self._save_view()
@@ -2915,49 +2940,74 @@ class AuroraHome(xbmcgui.WindowXML):
             from .genre_catalog import published_genres
             self.genre_cache[section]=published_genres()
         self.setProperty('GenreHeading',{'movies':'Movie genres','tv':'TV genres','extras':'Extras'}[section])
+        self.setProperty('GenreReady','1' if section=='extras' else '')
         self.setProperty('GenrePanel','1')
-        self._populate_genres(section)
-        if focus_grid:self.setFocusId(self._browse_control_id())
+        self._genre_layout_entry=True
+        try:ready=self._populate_genres(section)
+        finally:self._genre_layout_entry=False
+        if focus_grid:self.setFocusId(self._browse_control_id() if ready else owner)
         if section!='extras' and section not in self.genre_requested:
             self.genre_requested.add(section);self.genre_jobs.put(section)
         self.performance({'event':'browse_grid_opened','section':section,'tiles':len(self._genre_rows),
             'cards_hidden_until_selection':True,'focused_control':self.getFocusId(),'result':'success'})
 
     def _populate_genres(self,section):
-        from .browse_tiles import genres,extras
+        from .browse_tiles import extras
         from .genre_type import assets as genre_type
         with self.lock:
             if self.genre_owner!={'movies':301,'tv':302,'extras':303}[section]:return
+            # A replacement is prepared without clearing the previous artwork.
+            prepared=None
+            if section!='extras':
+                prepared=self.genre_presentation.rows(section) if self.genre_presentation is not None else []
+                if not prepared:
+                    self._genre_rows=[];self._tile_items={};self.setProperty('GenreReady','')
+                    return False
             previous_section=self._genre_section;section_changed=previous_section!=section
             listing=self._browse_list();selected=0 if section_changed else max(0,listing.getSelectedPosition())
             title=self._genre_rows[selected]['title'] if not section_changed and selected<len(self._genre_rows) else None
-            rows=extras(self.service_rows) if section=='extras' else genres(section,self.genre_cache.get(section,[]))
-            if not section_changed and rows==self._genre_rows:return
+            rows=extras(self.service_rows) if section=='extras' else prepared
+            if (section!='extras' and not section_changed and self._tile_items
+                    and not getattr(self,'_genre_layout_entry',False)
+                    and [r['title'] for r in rows]!=[r['title'] for r in self._genre_rows]):
+                by_title={r['title']:r for r in rows}
+                rows=[by_title.get(r['title'],r) for r in self._genre_rows]
+            if not section_changed and rows==self._genre_rows:
+                if not self.getProperty('GenreReady'):self.setProperty('GenreReady','1')
+                return True
             if not section_changed and self._tile_items and [row['title'] for row in rows]==[row['title'] for row in self._genre_rows]:
                 previous=self._tile_items
                 self._tile_items={row['path']:previous[old['path']] for old,row in zip(self._genre_rows,rows)}
                 for row in rows:self._tile_items[row['path']].setProperty('GridLabel',clean(row.get('grid_label') or ''))
+                changed=0
+                if section!='extras':
+                    for row in rows:
+                        item=self._tile_items[row['path']];local=row['local_artwork']
+                        # Never clear native images. Kodi keeps the current
+                        # texture until its replacement is ready to render.
+                        if (local.startswith('https://') or item.getProperty('TileSource')==row['artwork']
+                                or item.getProperty('TileArt')==local):continue
+                        item.setArt({'thumb':local,'fanart':local});item.setProperty('TileArt',local)
+                        item.setProperty('TileSource',row['artwork']);changed+=1
                 self._genre_rows=rows
+                self.setProperty('GenreReady','1')
                 self.performance({'event':'browse_grid_metadata_updated','section':section,'tiles':len(rows),
-                    'native_list_reset':False,'result':'success'})
-                return
+                    'native_list_reset':False,'ready_artwork_replacements':changed,
+                    'old_images_cleared':0,'result':'success'})
+                return True
             self._genre_rows=rows;self._genre_section=section
             selected=next((i for i,row in enumerate(rows) if row['title']==title),0)
             items=[];self._tile_items={}
             for row in rows:
                 item=xbmcgui.ListItem(label=clean(row['title']))
                 artwork=row.get('artwork') or self._tile_art.get(row['path'],'')
-                if section!='extras' and self.genre_backdrops is not None and self.genre_image_cache is not None:
-                    address=row.get('address') or row['path']
-                    source=self.genre_backdrops.image(section,address) if address else ''
-                    cached=self.genre_image_cache.local(source) if source else ''
-                    if cached and cached!=source:
-                        artwork=cached;row.update(artwork=source,artwork_source='provider_title_backdrop')
+                if section!='extras':artwork=row['local_artwork']
                 if artwork:
                     fitted=_fit_art(artwork,_CARD_ART) if artwork.startswith('https://') else artwork
                     item.setArt({'thumb':self.image_cache.local(fitted) if self.image_cache else fitted,
                         'fanart':_fit_art(artwork,_HERO_ART) if artwork.startswith('https://') else artwork})
                     if section!='extras' and not artwork.startswith('https://'):item.setProperty('TileArt',artwork)
+                    if section!='extras':item.setProperty('TileSource',row['artwork'])
                 item.setProperty('GridLabel',clean(row.get('grid_label') or (row['title'] if not artwork else '')))
                 if section!='extras':
                     typography=genre_type(row['title'])
@@ -2967,10 +3017,16 @@ class AuroraHome(xbmcgui.WindowXML):
                 item.setProperty('Caption',clean(row['caption']));items.append(item)
                 self._tile_items[row['path']]=item
             listing.reset();listing.addItems(items);listing.selectItem(selected)
+            self.setProperty('GenreMessage','')
+            self.setProperty('GenreReady','1')
             self.performance({'event':'browse_grid_updated','section':section,'tiles':len(rows),
                 'previous_section':previous_section,'section_changed':section_changed,'selected_index':selected,
                 'cross_section_selection_reused':False,'cross_section_items_reused':False,
-                'selection_preserved':bool(title and rows[selected]['title']==title),'result':'success'})
+                'selection_preserved':bool(title and rows[selected]['title']==title),
+                'navigation_waits_for_images':False,
+                'native_remote_images':sum(r.get('local_artwork','').startswith('https://') for r in rows),
+                'background_visible_mutations':False,'result':'success'})
+            return True
 
     def _browse_control_id(self):
         return 415 if self.genre_owner==303 else 410
@@ -3009,6 +3065,7 @@ class AuroraHome(xbmcgui.WindowXML):
 
     def _hide_genres(self,restore=True):
         self._cancel_genre_selection('chooser_closed')
+        self.setProperty('GenreReady','')
         owner=self.genre_owner;self.genre_owner=None;self.setProperty('GenrePanel','')
         if restore and owner is not None:self.setFocusId(owner)
 
@@ -3121,7 +3178,10 @@ class AuroraHome(xbmcgui.WindowXML):
         loader=self.loader
         if loader is None or not loader.current():return
         owner=self.genre_owner
-        if owner in (301,302):self._observe_genre_panel()
+        if owner in (301,302):
+            self._populate_genres('movies' if owner==301 else 'tv')
+            self._observe_genre_panel()
+            return
         if owner==303:
             if self._service_future is None:self._service_future=loader.request('__service_directory__')
             future=self._service_future
@@ -3163,33 +3223,12 @@ class AuroraHome(xbmcgui.WindowXML):
                     self.performance({'event':'service_grid_failed','stage':'service_directory',
                         'displayed_services_retained':len(self.service_rows),'exception':exception_details(error),'result':'failure'})
         if owner!=self.genre_owner or self.stop.is_set():return
-        # Both navigation genres and services already carry artwork. Kodi's
-        # background texture loader owns downloads/cache. Do not duplicate them
-        # in ImageCache or open title/genre pages just to obtain an image.
+        # Only Extras reaches this progressive service-branding path. Genres
+        # are committed as complete local views above, never per-item updates.
         updated=0
         for row in list(self._genre_rows):
             if owner!=self.genre_owner or self.stop.is_set():return
             path=row['path'];item=self._tile_items.get(path);artwork=row.get('artwork')
-            if owner in (301,302):
-                gallery,cache=self.genre_backdrops,self.genre_image_cache
-                if gallery is None or cache is None or item is None:continue
-                section='movies' if owner==301 else 'tv'
-                address=row.get('address') or row['path']
-                artwork=(self._tile_art.get(path,'') if path.startswith('__recent__/') else
-                    gallery.image(section,address) if address else '')
-                if not artwork:continue
-                original=source_image(artwork);local=cache.local(original)
-                if local==original:continue
-                row.update(artwork=original,artwork_source='provider_title_backdrop')
-                if item.getProperty('TileArt')!=local:
-                    item.setArt({'thumb':local,'fanart':local});item.setProperty('TileArt',local);updated+=1
-                    self._tile_art[path]=original;self._track_tile_art(original);self._track_tile_art(local)
-                    dimensions=cache.dimensions(original)
-                    self.performance({'event':'genre_backdrop_bound','stage':'genre_artwork','section':section,
-                        'genre':row['title'],'source':route(original),'pixel_dimensions':dimensions,
-                        'original_source':True,'cover_fallback_used':False,'bound_to_local_original':True,
-                        'native_upscaling_needed':bool(dimensions and dimensions[0]<1920),'result':'success'})
-                continue
             if item is None or not artwork:continue
             if self._tile_art.get(path)!=artwork:
                 self._tile_art[path]=artwork;self._track_tile_art(artwork)
@@ -3199,9 +3238,9 @@ class AuroraHome(xbmcgui.WindowXML):
                 backdrop=_fit_art(artwork,_HERO_ART) if artwork.startswith('https://') else artwork
                 item.setArt({'thumb':fitted,'fanart':backdrop});item.setProperty('TileArt',fitted);updated+=1
         if updated:self.performance({'event':'navigation_artwork_bound','stage':'tile_artwork','section':self.nav,
-            'tiles_updated':updated,'source':'preloaded_amazon_title_backdrop' if owner in (301,302) else 'provider_navigation','catalog_requests':0,
+            'tiles_updated':updated,'source':'provider_navigation','catalog_requests':0,
             'resolution_policy':'provider_original_master','artificial_width_cap':False,
-            'image_loader':'account_scoped_original_cache' if owner in (301,302) else 'kodi_background_texture_cache','result':'success'})
+            'image_loader':'kodi_background_texture_cache','result':'success'})
 
     def _genre_loop(self):
         from .genre_catalog import discover
@@ -3225,7 +3264,8 @@ class AuroraHome(xbmcgui.WindowXML):
                     self.genre_requested.update(('movies','tv'))
                     owner=self.genre_owner
                     self._genre_discovery='complete'
-                if owner in (301,302):self._populate_genres('movies' if owner==301 else 'tv')
+                # Stage refreshed navigation. The visual worker prepares it;
+                # an already displayed genre view keeps every native binding.
                 self.performance({'event':'genres_ready','section':section,'genres':len(snapshot),
                     'artwork_supplied':sum(bool(row.get('artwork')) for row in snapshot),'source':source,
                     'shared_between_movies_and_tv':True,'catalog_pages_requested':0,'result':'success'})

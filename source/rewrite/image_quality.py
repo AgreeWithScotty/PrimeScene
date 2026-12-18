@@ -102,3 +102,38 @@ def pixel_dimensions(data):
                 return (int.from_bytes(data[position+5:position+7],'big'),int.from_bytes(data[position+3:position+5],'big'))
             position+=length
     return None
+
+
+def file_dimensions(source,limit):
+    """Inspect an image file without reading JPEG metadata payloads into RAM.
+
+    Legitimate original JPEGs can have more than 1 MiB of APP/ICC/EXIF data
+    before their frame header. A short prefix is not evidence of corruption.
+    Bound both the file extent and marker count, and seek over those segments.
+    """
+    size=source.seek(0,2)
+    if not 0<size<=limit:return None
+    source.seek(0);header=source.read(32)
+    if not header.startswith(b'\xff\xd8'):return pixel_dimensions(header)
+    source.seek(2)
+    for _ in range(4096):
+        if source.tell()+2>size or source.read(1)!=b'\xff':return None
+        marker=source.read(1)
+        while marker==b'\xff':
+            if source.tell()>=size:return None
+            marker=source.read(1)
+        if not marker:return None
+        code=marker[0]
+        if code in (0,217,218):return None
+        if code==216 or code==1 or 208<=code<=215:continue
+        length=source.read(2)
+        if len(length)!=2:return None
+        length=int.from_bytes(length,'big')
+        if length<2 or source.tell()+length-2>size:return None
+        if code in (192,193,194,195,197,198,199,201,202,203,205,206,207):
+            if length<7:return None
+            frame=source.read(5)
+            if len(frame)!=5:return None
+            return int.from_bytes(frame[3:5],'big'),int.from_bytes(frame[1:3],'big')
+        source.seek(length-2,1)
+    return None
