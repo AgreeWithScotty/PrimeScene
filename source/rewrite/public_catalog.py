@@ -26,7 +26,7 @@ ORIGIN = 'https://www.primevideo.com'
 # The broad /movie and /tv feeds also market rentals, channels and free-with-ads.
 PAGES = {'watching': '/storefront', 'home': '/storefront', 'movies': '/storefront/subscription/prime',
          'tv': '/storefront/subscription/prime', 'sports': '/sports', 'channels': '/addons',
-         'purchases': '/mystuff', 'watchlist': '/mystuff'}
+         'purchases': '/mystuff', 'watchlist': '/mystuff/watchlist'}
 from .regional_hosts import (PRIME_WEB_HOSTS,CATALOG_NAV_HOSTS,storefront_sso,storefront_relay,
     strip_redirect_headers,POLICY_REVISION,https_host,storefront_path,url_rejection)
 STOREFRONT_HOSTS = CATALOG_NAV_HOSTS
@@ -372,6 +372,11 @@ def _plot_value(node):
 
 
 def _json_card(node, page_url):
+    # Most dictionaries in a storefront document are layout/configuration,
+    # not titles. These are the same fields consumed below; skip URL/image
+    # processing when a record cannot possibly supply a title and detail link.
+    if (not node.keys() & {'detailUrl','detailURL','detailPageUrl','href','url','link','titleLink'}
+            or not node.keys() & {'title','displayTitle','heading','name','label'}):return None
     detail = ''
     for key in ('detailUrl', 'detailURL', 'detailPageUrl', 'href', 'url', 'link', 'titleLink'):
         candidate = _link(node.get(key), page_url)
@@ -432,6 +437,8 @@ def _direct_next_links(node, page_url):
     """Only explicit links: a token alone is not an endpoint specification."""
     candidates = []
     if not isinstance(node, dict):
+        return candidates
+    if not node.keys() & {'nextPage','nextPageUrl','nextPageURL','paginationTargetUrl','links','_links','pagination','paginator'}:
         return candidates
     if node.get('hasMoreItems') is False:return candidates
     if node.get('disabled') is True or node.get('isEnabled') is False:
@@ -712,10 +719,11 @@ def _provider_empty(document):
         and c.get('entities')==[] and not c.get('paginationServiceToken') and not c.get('seeMore')
         for c in containers)
 
-def _read_page(data, content_type, page_url):
+def _read_page(data, content_type, page_url, *, documents_out=None):
     empty_confirmed=False
     if content_type == 'application/json' or content_type.endswith('+json'):
         document = json.loads(data)
+        if documents_out is not None:documents_out.append(document)
         from .http_transport import server_errors
         empty_confirmed=_provider_empty(document)
         cards, links, details = _json_content(document, page_url)
@@ -738,6 +746,7 @@ def _read_page(data, content_type, page_url):
             except (ValueError, RecursionError):
                 details['embedded_json_failures'] += 1
                 continue
+            if documents_out is not None:documents_out.append(document)
             empty_confirmed=empty_confirmed or _provider_empty(document)
             found, _, structure = _json_content(document, page_url, page_continuation=False)
             for key, card in found.items():
@@ -771,21 +780,30 @@ def _read_page(data, content_type, page_url):
     return CatalogPage(list(cards.values()), next_url,empty_confirmed=empty_confirmed), details
 
 
-def fetch_page(page, opener=None, continuation=None, observer=None, _library_depth=0, _library_seen=()):
+def fetch_page(page, opener=None, continuation=None, observer=None, _library_depth=0, _library_seen=(),genre_routes=None,_watchlist_discovery=False):
     """Fetch one server page; continuation must be an actual link from its predecessor."""
     started = perf_counter()
     parent_observer=observer;request_id=token_hex(8)
     observer=lambda value:_emit(parent_observer,dict({'request_id':request_id},**value))
-    address, stage = '', 'validate_request'
+    address, stage = '', 'validate_request';remembered_scope=None;scope_key=None;original_address=None
     try:
         if page not in PAGES:
             raise PublicCatalogError('Unknown Prime Video catalog section.')
         from . import collection_paging
         collection=isinstance(continuation,dict)
         address,request_data,extra_headers=collection_paging.request_arguments(continuation) if collection else (
-            safe_url(continuation, STOREFRONT_HOSTS) if continuation is not None else ORIGIN + PAGES[page],None,{})
+            safe_url(continuation, STOREFRONT_HOSTS) if continuation is not None else
+                ORIGIN+('/mystuff' if page=='watchlist' and _watchlist_discovery else PAGES[page]),None,{})
         if not address:
             raise PublicCatalogError('The catalog continuation is outside the trusted storefront.')
+        if page in ('movies','tv') and not collection and storefront_path(address).startswith(('/genre/','/kids')):
+            original_address=address;scope_key=(address,page)
+            remembered_scope=genre_routes.get(scope_key) if genre_routes is not None else None
+            if remembered_scope and perf_counter()-remembered_scope[0]<120 and safe_url(remembered_scope[1],STOREFRONT_HOSTS):
+                address=remembered_scope[1]
+                _emit(observer,{'event':'genre_section_route_reused','stage':'genre_scope','section':page,
+                    'source':route(original_address),'address':route(address),'result':'success'})
+            else:remembered_scope=None
         _emit(observer, {'event': 'catalog_request_started', 'stage': 'fetch', 'page': page,
                          'continuation': continuation is not None, 'address': route(address), 'method': 'POST' if collection else 'GET',
                          'collection_request':collection})
@@ -831,12 +849,16 @@ def fetch_page(page, opener=None, continuation=None, observer=None, _library_dep
                 'elapsed_ms':round((perf_counter()-started)*1000),'result':'success'})
         stage = 'parse_response'
         if page in ('movies','tv') and continuation is not None and storefront_path(final_url).startswith(('/genre/','/kids')):
-            from .genre_catalog import section_link
-            scoped=section_link(data,final_url,page,observer=lambda value:_emit(observer,value))
+            from .genre_catalog import section_links
+            scoped_links=section_links(data,final_url,observer=lambda value:_emit(observer,value))
+            if genre_routes is not None:
+                for kind,target in scoped_links.items():genre_routes[(original_address or address,kind)]=(perf_counter(),target)
+            scoped=scoped_links.get(page)
             if scoped and scoped!=final_url and _library_depth<3:
                 _emit(observer,{'event':'genre_section_followed','stage':'genre_scope','section':page,
                     'address':route(scoped),'result':'success'})
-                return fetch_page(page,opener=opener,continuation=scoped,observer=observer,_library_depth=_library_depth+1)
+                return fetch_page(page,opener=opener,continuation=scoped,observer=observer,
+                    _library_depth=_library_depth+1,genre_routes=genre_routes)
             _emit(observer,{'event':'genre_section_link_unavailable','stage':'genre_scope','section':page,
                 'fallback':'typed_prime_filtered_genre_page','result':'unavailable'})
         if page == 'watching' and collection:
@@ -915,9 +937,10 @@ def fetch_page(page, opener=None, continuation=None, observer=None, _library_dep
                 next_request=None
             if next_request:result=replace(result,next_request=next_request,empty_confirmed=False)
         else:
-            result, details = _read_page(data, content_type, final_url)
+            decoded_documents=[]
+            result, details = _read_page(data, content_type, final_url,documents_out=decoded_documents)
             next_request=(collection_paging.advance(continuation,data,content_type,lambda value:_emit(observer,value)) if collection
-                else collection_paging.discover(data,content_type,final_url,lambda value:_emit(observer,value)))
+                else collection_paging.discover(data,content_type,final_url,lambda value:_emit(observer,value),documents=decoded_documents))
             if next_request:result=replace(result,next_request=next_request)
             details['collection_continuation']=bool(next_request)
         if details.get('provider_error'):
@@ -940,6 +963,19 @@ def fetch_page(page, opener=None, continuation=None, observer=None, _library_dep
                          'elapsed_ms': round((perf_counter() - started) * 1000)})
         return replace(result,entry_url=final_url)
     except Exception as error:
+        if page=='watchlist' and continuation is None and not _watchlist_discovery and not isinstance(error,PublicSigninRequired):
+            _emit(observer,{'event':'watchlist_entry_rediscovery','stage':'library_discovery',
+                'status':getattr(error,'code',None),'exception':exception_details(error),'result':'retry'})
+            if isinstance(error,HTTPError):error.close()
+            return fetch_page(page,opener=opener,observer=observer,_library_depth=_library_depth,
+                _library_seen=_library_seen,_watchlist_discovery=True)
+        if remembered_scope and not isinstance(error,PublicSigninRequired) and genre_routes is not None:
+            genre_routes.pop(scope_key,None)
+            _emit(observer,{'event':'genre_section_route_rediscovery','stage':'genre_scope','section':page,
+                'status':getattr(error,'code',None),'exception':exception_details(error),'result':'retry'})
+            if isinstance(error,HTTPError):error.close()
+            return fetch_page(page,opener=opener,continuation=original_address,observer=observer,
+                _library_depth=_library_depth,_library_seen=_library_seen,genre_routes=genre_routes)
         details = {'event': 'catalog_request_failed', 'stage': stage, 'result': 'failure',
                    'address': route(address), 'exception': exception_details(error),
                    'elapsed_ms': round((perf_counter() - started) * 1000)}
