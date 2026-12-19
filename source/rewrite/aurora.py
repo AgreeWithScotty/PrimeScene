@@ -54,6 +54,8 @@ _CARD_ART = None
 _HERO_ART = None
 _DESCRIPTION_AHEAD = 10
 _DESCRIPTION_BEHIND = 2
+# The 1820-wide rail shows four 420-wide slots plus part of the fifth.
+_VISIBLE_CARD_SLOTS = 5
 _BACKDROP_AHEAD = 2
 
 
@@ -286,6 +288,57 @@ def _hero_art(info):
     return _fit_art(info.get('fanart') or _rail_art(info), _HERO_ART)
 
 
+def _artwork_sources(info):
+    thumb=_fit_art(_rail_art(info),_CARD_ART)
+    poster=_fit_art(info.get('poster') or info.get('thumb'),_CARD_ART)
+    return {role:address for role,address in (
+        ('thumb',thumb),('landscape',thumb),('poster',poster),('icon',poster),
+        ('fanart',_fit_art(info.get('fanart'),_HERO_ART)),('hero',_hero_art(info))) if address}
+
+
+def _bind_artwork(item,sources,image_cache=None,report=None,reason='metadata',index=None):
+    """Keep a rendered original's address stable; bind only genuinely new sources."""
+    started=monotonic();changes={};remember={};retained=[];pending={};pending_changed=[]
+    for role,address in sources.items():
+        original=source_image(address)
+        if not original:continue
+        current=item.getArt(role)
+        if current and item.getProperty('ArtworkSource_'+role)==original:
+            retained.append(role)
+            if item.getProperty('ArtworkPending_'+role):item.setProperty('ArtworkPending_'+role,'')
+            continue
+        bound=image_cache.local(original) if image_cache is not None else original
+        if (current and image_cache is not None and bound==original
+                and image_cache.path(original) is not None):
+            # A failed/pending replacement must not erase a working original.
+            # The visual worker retries this source and commits it when ready.
+            pending[role]=original
+            if item.getProperty('ArtworkPending_'+role)!=original:pending_changed.append(role)
+            continue
+        if bound!=current:changes[role]=bound
+        remember[role]=original
+    request_id=token_hex(8) if changes or pending_changed or reason!='visual_scan' else None
+    try:
+        if pending:image_cache.warm(list(dict.fromkeys(pending.values())))
+        if changes:item.setArt(changes)
+        for role,original in remember.items():
+            item.setProperty('ArtworkSource_'+role,original);item.setProperty('ArtworkPending_'+role,'')
+        for role,original in pending.items():item.setProperty('ArtworkPending_'+role,original)
+    except Exception as error:
+        if report:report({'event':'artwork_handoff_failed','stage':'artwork_binding','request_id':request_id,
+            'reason':reason,'index':index,'roles':sorted(changes),'exception':exception_details(error),'result':'failure'})
+        raise
+    if report and (changes or pending_changed or reason!='visual_scan'):
+        report({'event':'artwork_handoff_bound','stage':'artwork_binding','request_id':request_id,
+            'reason':reason,'index':index,'changed_roles':sorted(changes),
+            'same_original_roles_retained':sorted(retained),'old_images_cleared':0,
+            'replacement_roles_pending':sorted(pending),'old_artwork_held_while_downloading':bool(pending),
+            'same_original_cache_alias_rebound':False,'texture_handoff_ms':1,
+            'sources':[dict(source_facts(remember[role]),role=role,address=route(remember[role]),
+                local_cache_used=changes[role]!=remember[role]) for role in sorted(changes)],
+            'elapsed_ms':round((monotonic()-started)*1000),'result':'success'})
+
+
 def _content_artwork_requests(rows):
     """Fill the visible four cards before fetching large adjacent hero images."""
     infos=[row.get('info') or {} for row in rows[:10]]
@@ -375,26 +428,13 @@ def _item(row, title_art='', image_cache=None, report=None):
     info = row.get('info') or {}
     title = (clean(row.get('title') or '') or 'Untitled').upper()
     item = xbmcgui.ListItem(label=title)
-    thumb = _fit_art(_rail_art(info), _CARD_ART)
-    poster = _fit_art(info.get('poster') or info.get('thumb'), _CARD_ART)
-    fanart = _fit_art(info.get('fanart'), _HERO_ART)
-    hero = _hero_art(info)
-    art = {}
-    if thumb:
-        art['thumb'] = thumb
-        art['landscape'] = thumb
-    if poster:
-        art['poster'] = poster
-        art['icon'] = poster
-    if fanart:
-        art['fanart'] = fanart
-    if hero:
-        art['hero'] = hero
+    art = _artwork_sources(info)
     sources=dict(art)
     if image_cache is not None:
         art = {key: image_cache.local(value) for key, value in art.items()}
     if art:
         item.setArt(art)
+        for role,address in sources.items():item.setProperty('ArtworkSource_'+role,address)
         if report:report({'event':'artwork_sources_bound','stage':'artwork_binding','artwork_policy':ARTWORK_POLICY,
             'roles':[dict(source_facts(value),role=key,address=route(value),
                 local_cache_used=art[key]!=value) for key,value in sources.items()],
@@ -1749,7 +1789,7 @@ class AuroraHome(xbmcgui.WindowXML):
                 # were removed. Retain them with the existing partial notice.
                 rows.extend(row for row in self.rows if row.get('url') not in seen)
             keys=[row.get('url') for row in self.rows];items=list(self.items)
-            inserted=removed=moved=unchanged=0;fresh_artwork=set()
+            inserted=removed=moved=unchanged=0;fresh_artwork=set();focus_reselected=False
             for index,row in enumerate(rows):
                 key=row.get('url')
                 if key in keys and row==previous.get(key):
@@ -1776,7 +1816,8 @@ class AuroraHome(xbmcgui.WindowXML):
                         if hasattr(tag,'setPlaycount') and ('playcount' in values or values.get('watch_state')):tag.setPlaycount(1 if watched else 0)
                     except Exception as error:self.performance({'event':'progress_indicator_update_failed','stage':'in_place_refresh',
                         'exception':exception_details(error),'result':'failure'})
-                    existing.setArt({name:item.getArt(name) for name in ('thumb','landscape','poster','icon','fanart','hero') if item.getArt(name)})
+                    _bind_artwork(existing,_artwork_sources(row.get('info') or {}),self.image_cache,
+                        self.performance,reason=kind+'_refresh',index=index)
                     if old!=index:
                         self.removeItem(old);self.addItem(existing,index)
                         keys.pop(old);items.pop(old);keys.insert(index,key);items.insert(index,existing);moved+=1
@@ -1793,7 +1834,10 @@ class AuroraHome(xbmcgui.WindowXML):
                 try:persist_if_current(self.g.DATA_PATH,self.account_generation,track)
                 except OSError as error:self.performance({'event':'artwork_tracking_failed','exception':exception_details(error),'result':'failure'})
             self._progress_refresh_generation=None;self._catalog_refresh_generation=None;self._replace_rail=False
-            if rows:self.setCurrentListPosition(next((i for i,row in enumerate(rows) if row.get('url')==selected_url),min(selected,len(rows)-1)))
+            if rows:
+                target=next((i for i,row in enumerate(rows) if row.get('url')==selected_url),min(selected,len(rows)-1))
+                if self._selected_index()!=target:
+                    self.setCurrentListPosition(target);focus_reselected=True
             if focus==200 and not rows:self.setFocusId(self._menu_control())
             self.setProperty('ShowSplash','');self.setProperty('ProgressRefreshing','')
             if kind!='progress':
@@ -1805,6 +1849,7 @@ class AuroraHome(xbmcgui.WindowXML):
         self.performance({'event':kind+'_reconciled_in_place','generation':token,'cards':len(rows),
             'inserted':inserted,'removed':removed,'moved':moved,'clear_list_called':False,
             'unchanged_native_items_retained':unchanged,'missing_presentation_fields_retained':metadata_retained,
+            'native_focus_reselected':focus_reselected,
             'cards_with_artwork':sum(bool(_rail_art(row.get('info') or {})) for row in rows),
             'cards_with_descriptions':sum(bool((row.get('info') or {}).get('plot')) for row in rows),
             'elapsed_ms':round((monotonic()-started)*1000),'result':'success'})
@@ -2238,19 +2283,16 @@ class AuroraHome(xbmcgui.WindowXML):
                         item.setProperty('TitleArt', self.title_cache[title])
                     if self.image_cache is None:
                         continue
-                    info = row.get('info') or {}
-                    thumb = _fit_art(_rail_art(info), _CARD_ART)
-                    local = self.image_cache.local(thumb)
-                    if local and local != thumb and item.getProperty('LocalThumb') != local:
-                        item.setArt({'thumb': local, 'landscape': local})
-                        item.setProperty('LocalThumb', local)
-                    hero = _hero_art(info)
-                    local = self.image_cache.local(hero)
-                    if local and local != hero and item.getProperty('LocalHero') != local:
-                        art={'hero':local}
-                        if info.get('fanart'):art['fanart']=local
-                        item.setArt(art)
-                        item.setProperty('LocalHero', local)
+                    with self.lock:
+                        if (token!=self.generation or position>=len(self.items)
+                                or self.items[position] is not item):continue
+                        # A newer detail/refresh may have replaced the snapshot
+                        # while title art was drawing. Never repaint older art.
+                        info = self.rows[position].get('info') or {}
+                        _bind_artwork(item,_artwork_sources(info),self.image_cache,self.performance,
+                            reason='visual_scan',index=position)
+                        hero = _hero_art(info)
+                        local = item.getArt('hero')
                     if offset==0:
                         signature=(token,position,hero,local)
                         if signature!=getattr(self,'_reported_background_signature',None):
@@ -2451,15 +2493,24 @@ class AuroraHome(xbmcgui.WindowXML):
             self._play_resolved(*job)
 
     def _queue_enrich(self):
-        """Read the focused title and next ten descriptions before selection."""
+        """Prepare visible titles first and adapt nearby read-ahead to navigation."""
         if self.bridge is None or self.stop.is_set():
             return
         if self._prepare_focused_seasons():return
         with self.lock:
             selected = self._selected_index()
             generation = self.generation
-            order = (list(range(selected, min(selected + _DESCRIPTION_AHEAD + 1, len(self.rows))))
-                     + list(range(max(0, selected - _DESCRIPTION_BEHIND), selected)))
+            previous=self._description_window
+            direction=(getattr(self,'_description_direction',1)
+                if previous is not None and previous[0]==generation else 1)
+            if previous is not None and previous[0]==generation and previous[1]!=selected:
+                direction=-1 if selected<previous[1] else 1
+            self._description_direction=direction
+            end=min(selected+_DESCRIPTION_AHEAD+1,len(self.rows))
+            behind=list(range(selected-1,max(-1,selected-_DESCRIPTION_BEHIND-1),-1))
+            visible_end=min(selected+_VISIBLE_CARD_SLOTS,end)
+            order=(list(range(selected,visible_end))+behind+list(range(visible_end,end))
+                if direction<0 else list(range(selected,end))+behind)
             candidates = [(index, dict(self.rows[index])) for index in order]
             if self.genre_owner in (301,302) and self.loader is not None:
                 section='movies' if self.genre_owner==301 else 'tv'
@@ -2476,6 +2527,9 @@ class AuroraHome(xbmcgui.WindowXML):
             self.performance({'event': 'description_window_started', 'stage': 'read_ahead',
                               'generation': generation, 'selected_index': selected,
                               'candidate_count': len(candidates), 'ahead': _DESCRIPTION_AHEAD,
+                              'navigation_direction':'backward' if direction<0 else 'forward',
+                              'visible_card_slots':_VISIBLE_CARD_SLOTS,
+                              'nearby_reverse_titles_prioritized':direction<0,
                               'backdrop_ahead':_BACKDROP_AHEAD})
         for index, row in candidates:
             if self.stop.is_set() or generation != self.generation:
@@ -2806,17 +2860,10 @@ class AuroraHome(xbmcgui.WindowXML):
             item.setProperty('Genre', _genre_label(current))
             item.setProperty('MediaType', _kind(current))
             item.setProperty('HeroSource',refreshed.getProperty('HeroSource'))
-            art = {}
-            fanart = _fit_art(current.get('fanart'), _HERO_ART)
-            hero=_hero_art(current)
-            thumb = _fit_art(_rail_art(current), _CARD_ART)
-            if fanart:
-                art['fanart'] = self.image_cache.local(fanart) if self.image_cache else fanart
-            if hero:art['hero']=self.image_cache.local(hero) if self.image_cache else hero
-            if thumb:
-                art['thumb'] = thumb
-            if art and hasattr(item, 'setArt'):
-                item.setArt(art)
+            with self.lock:
+                if index<len(self.items) and self.items[index] is item:
+                    _bind_artwork(item,_artwork_sources(self.rows[index].get('info') or {}),
+                        self.image_cache,self.performance,reason='detail_enrichment',index=index)
 
     def _play_resolved(self, token, generation, path, title, origin=None,resume_mode='ask'):
         started=monotonic()

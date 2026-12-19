@@ -1,0 +1,45 @@
+{
+  "version": "0.2.88",
+  "sha256": "372fc23c57be682651353ae07ff00fc5b654ca164f2c3ff2f6a5432efd2e641f",
+  "bytes": 7431948,
+  "files": 199,
+  "changed_files": [
+    "plugin.video.primeinterface/README.md",
+    "plugin.video.primeinterface/addon.xml",
+    "plugin.video.primeinterface/changelog.txt",
+    "plugin.video.primeinterface/resources/lib/aurora.py",
+    "plugin.video.primeinterface/resources/skins/Default/1080i/PrimeSceneHome.xml"
+  ],
+  "added_files": [],
+  "removed_files": [],
+  "kodi_ui_outcome_observed": false,
+  "mocked_provider_or_kodi_tests": false,
+  "official_experience_review": {
+    "reference": "supplied_official_prime_web_recording_and_amazon_documentation",
+    "source_ref": "sediment://file_00000000b98c81fdaa39686daeed146c",
+    "recording_seconds": 57.96663333333333,
+    "frames_inspected": true,
+    "audio_requested": false,
+    "native_prime_app_inspected": false,
+    "changes": [
+      "Prioritize visible descriptions and nearby backward titles during reverse navigation without increasing the read-ahead candidate set or worker count.",
+      "Retain native card selection during background refresh when it is already correct; restore it only when the anchored position changes."
+    ],
+    "diagnostics": [
+      "description_window_started.navigation_direction",
+      "description_window_started.nearby_reverse_titles_prioritized",
+      "*_reconciled_in_place.native_focus_reselected"
+    ],
+    "worker_and_candidate_limits_increased": false,
+    "post_change_device_rendering_observed": false,
+    "latency_benchmark_performed": false,
+    "provider_or_playback_tests_performed": false,
+    "desktop_inspection": "automatic_review_rejected_unrelated_browser_window_capture",
+    "channel_pushed": false,
+    "workflow_run_or_changed": false,
+    "references": [
+      "https://www.aboutamazon.com/news/entertainment/prime-video-updated-steaming-experience",
+      "https://developer.amazon.com/docs/vega/2.0/webview-app-performance-best-practices"
+    ]
+  }
+}

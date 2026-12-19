@@ -1,0 +1,7 @@
+0.2.88
+- Keep each displayed content image bound to the same original across cache completion, detail enrichment and catalog refreshes; remove URL/local-file rebinding churn.
+- Retain the current artwork while a genuine replacement downloads, then use stock Kodi's retain-until-ready texture handoff in content, service, genre and backdrop image controls.
+- Use one catalog backdrop control so newly discovered fanart does not hide the current backdrop before its replacement is ready.
+- Preserve original image quality, live artwork refresh, regional content retrieval and native playback; add redacted artwork-handoff diagnostics.
+- Prioritize visible descriptions and nearby backward titles during reverse navigation without increasing the read-ahead candidate set or worker count.
+- Retain native card selection during background refresh when it is already correct; restore it only when the anchored position changes.
