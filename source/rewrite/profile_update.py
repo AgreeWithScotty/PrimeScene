@@ -22,6 +22,8 @@ LOGIN_FILES={'config/accounts.lst','config/UserAgent','prime-video-session.cooki
 STATE_FILES={'account-state.db','account-state.db-journal','account-state.db-wal','account-state.db-shm',
     'signin-lock.db','signin-lock.db-journal','signin-lock.db-wal','signin-lock.db-shm',
     LOCK,LOCK+'-journal',LOCK+'-wal',LOCK+'-shm',MARKER}
+STATE_FILES.update(('native-seek-lease.json','native-seek-lease.tmp',
+    'native-seek-lock.db','native-seek-lock.db-journal'))
 
 
 def profile_root(profile):

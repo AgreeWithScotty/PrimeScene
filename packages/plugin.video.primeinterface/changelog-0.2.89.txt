@@ -1,0 +1,5 @@
+0.2.89
+- Use 15-second native Kodi skip increments during Smooth Prime playback; combine rapid remote presses so four presses request a full minute instead of losing movement against a stale playback clock.
+- Use Kodi's native 250 ms pending-seek grouping and preserve the native player, OSD and HD playback.
+- Restore original skip preferences after playback, preserve user changes, and recover journaled settings after interrupted sessions or updates.
+- Include policy activation, readback, ownership, rollback and recovery diagnostics. Physical NUC remote and TV response awaits user testing.

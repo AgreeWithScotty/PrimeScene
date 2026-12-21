@@ -31,6 +31,8 @@ def run():
         recover_display_policy(g.DATA_PATH,report)
         from .stop_capture import recover as recover_stop_capture
         recover_stop_capture(g.DATA_PATH,report)
+        from .native_seek_policy import recover as recover_native_seek_policy
+        recover_native_seek_policy(g.DATA_PATH,report)
         from .chrome_cdm_bridge import recover as recover_cdm_path
         try:recover_cdm_path(g,report)
         except Exception as error:

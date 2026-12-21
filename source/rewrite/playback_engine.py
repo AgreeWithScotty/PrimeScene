@@ -331,7 +331,7 @@ def _play_attempt(identifier,name,material,handle,resume_mode,outcome,retry_stat
     note=retry_state.setdefault('return_note',_read_note(g.DATA_PATH) or {})
     report=PlaybackLog(g,note.get('request_id'))
     report.secret(identifier);report.secret(name)
-    started=monotonic();api=proxy=prompt=cdm_lease=display_continuity=None;terminal='error';position=duration=0;player=None
+    started=monotonic();api=proxy=prompt=cdm_lease=display_continuity=seek_policy=None;terminal='error';position=duration=0;player=None
     return_sent=False;retrying=False
     def restore_card(reason,source):
         nonlocal return_sent
@@ -422,6 +422,8 @@ def _play_attempt(identifier,name,material,handle,resume_mode,outcome,retry_stat
         deferred_fullscreen=handle<0
         player=PlayerEvents(proxy.manifest(),restore_card,fullscreen_when_ready=deferred_fullscreen,
             report=report,display_continuity=display_continuity)
+        from .native_seek_policy import NativeSeekPolicy
+        seek_policy=NativeSeekPolicy(g.DATA_PATH,report)
         report({'event':'playback_open_dispatch','stage':'player_open','resolver_handle':handle,
             'catalog_retained_until_av_started':deferred_fullscreen,'result':'started'})
         if handle>=0:xbmcplugin.setResolvedUrl(handle,True,item)
@@ -485,6 +487,7 @@ def _play_attempt(identifier,name,material,handle,resume_mode,outcome,retry_stat
                 break
             player.update_presentation()
             if player.started.is_set():
+                if not seek_policy.attempted and player.owned():seek_policy.activate()
                 if cdm_lease is not None:cdm_lease.restore('native_player_started')
                 if player.presentation is not None and not player.presentation.done:
                     # A provider progress request or metadata RPC can block.
@@ -548,6 +551,7 @@ def _play_attempt(identifier,name,material,handle,resume_mode,outcome,retry_stat
                 terminal='start_timeout';stop_opening('start_timeout')
                 raise RuntimeError('Kodi did not start the authorized media within its deadline')
             if g.monitor.waitForAbort(.2):terminal='shutdown';break
+        if seek_policy is not None:seek_policy.close()
         restore_card(terminal,'session_terminal')
         if material=='Feature' and position>0:
             points.write(identifier,position,duration,completed=terminal=='ended' or duration>0 and position/duration>=.9)
@@ -614,6 +618,7 @@ def _play_attempt(identifier,name,material,handle,resume_mode,outcome,retry_stat
         if handle>=0 and player is None:xbmcplugin.setResolvedUrl(handle,False,xbmcgui.ListItem())
         return False
     finally:
+        if seek_policy is not None:seek_policy.close()
         if player is not None:
             player._cancel_seek(terminal)
             if player.presentation is not None:player.presentation.cancel(monotonic(),terminal)

@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <addons>
-  <addon id="plugin.video.primeinterface" name="Smooth Prime" version="0.2.88" provider-name="AgreeWithScotty">
+  <addon id="plugin.video.primeinterface" name="Smooth Prime" version="0.2.89" provider-name="AgreeWithScotty">
   <requires>
     <import addon="xbmc.python" version="3.0.1" />
     <import addon="script.module.inputstreamhelper" version="0.8.6" />
@@ -21,7 +21,7 @@
     <summary lang="en_GB">Smooth Prime: Prime Video in the Aurora Cinema interface</summary>
     <description lang="en_GB">Smooth Prime is maintained by AgreeWithScotty. Catalog, account authentication, HTTPS transport, media resources, Widevine license relay, subtitles and playback lifecycle use independently written implementations. The dedicated Aurora interface is adapted from Scott's SmoothFlix. Not affiliated with Amazon. See NOTICE.md for asset and dependency licenses.</description>
     <disclaimer lang="en_GB">Uses your own Amazon account and Kodi InputStream Adaptive with Widevine. Not affiliated with Amazon.</disclaimer>
-    <news>0.2.88[CR]- Keep each displayed content image bound to the same original across cache completion, detail enrichment and catalog refreshes; remove URL/local-file rebinding churn.[CR]- Retain the current artwork while a genuine replacement downloads, then use stock Kodi's retain-until-ready texture handoff in content, service, genre and backdrop image controls.[CR]- Use one catalog backdrop control so newly discovered fanart does not hide the current backdrop before its replacement is ready.[CR]- Preserve original image quality, live artwork refresh, regional content retrieval and native playback; add redacted artwork-handoff diagnostics.[CR]- Prioritize visible descriptions and nearby backward titles during reverse navigation without increasing the read-ahead candidate set or worker count.[CR]- Retain native card selection during background refresh when it is already correct; restore it only when the anchored position changes.</news>
+    <news>0.2.89[CR]- Use 15-second native Kodi skip increments during Smooth Prime playback; combine rapid remote presses so four presses request a full minute instead of losing movement against a stale playback clock.[CR]- Use Kodi's native 250 ms pending-seek grouping and preserve the native player, OSD and HD playback.[CR]- Restore original skip preferences after playback, preserve user changes, and recover journaled settings after interrupted sessions or updates.[CR]- Include policy activation, readback, ownership, rollback and recovery diagnostics. Physical NUC remote and TV response awaits user testing.</news>
   </extension>
 </addon>
   </addons>

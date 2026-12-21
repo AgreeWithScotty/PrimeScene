@@ -3660,6 +3660,9 @@ def watch_playback(profile):
             if not playing:recover_display_policy(profile,report)
             from .stop_capture import recover as recover_stop_capture
             recover_stop_capture(profile,report)
+            if not playing:
+                from .native_seek_policy import recover as recover_native_seek_policy
+                recover_native_seek_policy(profile,report)
         note = _read_note(profile)
         if note and (not active_note or note.get('request_id') != active_note.get('request_id')):
             active_note = note

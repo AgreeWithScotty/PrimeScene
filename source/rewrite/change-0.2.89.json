@@ -1,0 +1,65 @@
+{
+  "version": "0.2.89",
+  "sha256": "89b606c88242bd3f1cc466baf8e91ab7816bcdb76aca477a5f06c5dae0cef3b4",
+  "bytes": 7434684,
+  "files": 200,
+  "changed_files": [
+    "plugin.video.primeinterface/README.md",
+    "plugin.video.primeinterface/addon.xml",
+    "plugin.video.primeinterface/changelog.txt",
+    "plugin.video.primeinterface/resources/lib/account_state.py",
+    "plugin.video.primeinterface/resources/lib/aurora.py",
+    "plugin.video.primeinterface/resources/lib/native_seek_policy.py",
+    "plugin.video.primeinterface/resources/lib/playback_engine.py",
+    "plugin.video.primeinterface/resources/lib/profile_update.py",
+    "plugin.video.primeinterface/resources/lib/service_host.py"
+  ],
+  "added_files": [
+    "plugin.video.primeinterface/resources/lib/native_seek_policy.py"
+  ],
+  "removed_files": [],
+  "kodi_ui_outcome_observed": false,
+  "mocked_provider_or_kodi_tests": false,
+  "native_seek_validation": {
+    "real_device": "Windows NUC",
+    "kodi": "21.3 stable",
+    "inputstream_adaptive": "21.5.25",
+    "quality": "1920x1080",
+    "native_remote_action_path": true,
+    "original_four_back_adjusted_seconds": -9.117,
+    "candidate_targets": [
+      {
+        "presses": 1,
+        "direction": "back",
+        "target_seconds": -15,
+        "observed_seconds": -15.44
+      },
+      {
+        "presses": 4,
+        "direction": "back",
+        "target_seconds": -60,
+        "observed_seconds": -60.493
+      },
+      {
+        "presses": 4,
+        "direction": "forward",
+        "target_seconds": 60,
+        "observed_seconds": 59.78
+      },
+      {
+        "presses": 1,
+        "direction": "forward",
+        "target_seconds": 15,
+        "observed_seconds": 14.666
+      }
+    ],
+    "evidence_scope": "Native action/clock targets, not physical TV presentation latency.",
+    "physical_remote_result_received": false,
+    "preference_restore_verified": true,
+    "temporary_tunnel_removed": true,
+    "kodi_binary_modified": false,
+    "native_helper_modified": false,
+    "local_safety_checks_passed": 6,
+    "safety_checks_are_provider_playback_proof": false
+  }
+}
